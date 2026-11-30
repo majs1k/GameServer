@@ -52,22 +52,20 @@ private:
 	void OnAccept(uint64_t sessionId) override;
 	void OnRelease(uint64_t sessionId) override;
 	void OnRecv(uint64_t sessionId, Packet* packet) override;
+	void Monitoring() override;
 
 	// ===================================================================================== //
 	// Thraed
 	// ===================================================================================== //
 private:
 
-	static void LogicThread(ChatServer_Multi* server, int mapId);
-	static void MonitorThread(ChatServer_Multi* server);
-	void Monitoring();
+	//static void LogicThread(ChatServer_Multi* server, int mapId);
 
 	constexpr static int MAP_COUNT = 4;
 	constexpr static int INITIAL_MAP_ID = 0;
-	inline static thread_local int tls_MapId_;
+	//inline static thread_local int tls_MapId_;
 
-	std::thread logicThread_[MAP_COUNT];
-	std::thread monitorThread_;
+	//std::thread logicThread_[MAP_COUNT];
 
 	// ===================================================================================== //
 	// Player
@@ -83,58 +81,58 @@ private:
 
 	constexpr static int SECTOR_WIDTH = 50;
 	constexpr static int SECTOR_HEIGHT = 50;
-	constexpr static int MAP_WIDTH = 25;
-	constexpr static int MAP_HEIGHT = 25;
+	//constexpr static int MAP_WIDTH = 25;
+	//constexpr static int MAP_HEIGHT = 25;
 	constexpr static int dx[3] = { 0, 1, -1 };
 	constexpr static int dy[3] = { 0, 1, -1 };
 
-	inline static thread_local std::list<Player*> worldMap_[MAP_HEIGHT][MAP_WIDTH];
+	std::list<Player*> worldMap_[SECTOR_HEIGHT][SECTOR_WIDTH];
 
 	// ===================================================================================== //
 	// Protocol
 	// ===================================================================================== //
 private:
 
-	virtual bool OnRecvPacket(uint64_t sessionId, Packet* packet, ushort protocol)
-	{
-		switch (protocol)
-		{
-		case IN_CREATE_PLAYER:
+	//virtual bool OnRecvPacket(uint64_t sessionId, Packet* packet, ushort protocol)
+	//{
+	//	switch (protocol)
+	//	{
+	//	case IN_CREATE_PLAYER:
 
-			messageCount_SS_CreatePlayer_++;
-			return IN_CreatePlayer(sessionId);
-			break;
+	//		tps_SS_CreatePlayer_++;
+	//		return IN_CreatePlayer(sessionId);
+	//		break;
 
-		case IN_REMOVE_PLAYER:
+	//	case IN_REMOVE_PLAYER:
 
-			messageCount_SS_RemovePlayer_++;
-			return IN_RemovePlayer(sessionId);
-			break;
+	//		tps_SS_RemovePlayer_++;
+	//		return IN_RemovePlayer(sessionId);
+	//		break;
 
-		case IN_SECTOR_MOVE:
+	//	case IN_SECTOR_MOVE:
 
-			return IN_ReqSectorMove(sessionId, packet);
-			break;
+	//		return IN_ReqSectorMove(sessionId, packet);
+	//		break;
 
-		case IN_CHAT:
+	//	case IN_CHAT:
 
-			return IN_ReqChat(sessionId, packet);
-			break;
+	//		return IN_ReqChat(sessionId, packet);
+	//		break;
 
-		default:
+	//	default:
 
-			__debugbreak();
-		}
-	}
+	//		__debugbreak();
+	//	}
+	//}
 
 	void CreatePlayer(uint64_t sessionId);
 	void RemovePlayer(uint64_t sessionId);
 	bool IN_CreatePlayer(uint64_t sessionId);
 	bool IN_RemovePlayer(uint64_t sessionId);
 
-	std::atomic<int> messageCount_CS_NETWORK_PACKET_ = 0;
-	std::atomic<int> messageCount_SS_CreatePlayer_ = 0;
-	std::atomic<int> messageCount_SS_RemovePlayer_ = 0;
+	std::atomic<int> tps_network_ = 0;
+	std::atomic<int> tps_SS_CreatePlayer_ = 0;
+	std::atomic<int> tps_SS_RemovePlayer_ = 0;
 	std::atomic<int> dupLoginCountTotal_ = 0;
 
 	// ===================================================================================== //
@@ -142,7 +140,7 @@ private:
 	// ===================================================================================== //
 private:
 
-	bool CS_ReqEnterChatServer(uint64_t sessionId, int64_t playerId, Email& email, Nickname& nickname, SessionKey& sessionKey) override;
+	bool CS_ReqEnterServer(uint64_t sessionId, int64_t playerId, Email& email, Nickname& nickname, SessionKey& sessionKey) override;
 	bool CS_ReqSectorMove(uint64_t sessionId, int64_t playerId, ushort sectorX, ushort sectorY) override;
 	bool CS_ReqChat(uint64_t sessionId, int64_t playerId, Chat& chat) override;
 	bool CS_ReqHeartbeat(uint64_t sessionId) override;
@@ -155,13 +153,7 @@ private:
 private:
 
 	int SectorToMapId(unsigned short x, unsigned short y);
-	int SectorToMapX(unsigned short x);
-	int SectorToMapY(unsigned short y);
 
-	void CreatePkt_SS_ReqSectorMove(Message* message, uint64_t sessionId, int64_t playerId, unsigned short sectorX, unsigned short sectorY);
-	void CreatePkt_SS_ReqChat(Message* message, uint64_t sessionId, int64_t playerId,
-		Email email, Nickname nickname, Chat& chat, unsigned short sectorX, unsigned short sectorY);
-
-	bool IN_ReqSectorMove(uint64_t sessionId, Packet* packet);
-	bool IN_ReqChat(uint64_t sessionId, Packet* packet);
+	/// 무조건 맵락부터 잡고 다른 락 획득할것
+	std::recursive_mutex mapLock_[4];
 };

@@ -1,0 +1,7 @@
+C:/Study/hiredis/CMakeFiles/hiredis.dir
+C:/Study/hiredis/CMakeFiles/hiredis-test.dir
+C:/Study/hiredis/CMakeFiles/PACKAGE.dir
+C:/Study/hiredis/CMakeFiles/RUN_TESTS.dir
+C:/Study/hiredis/CMakeFiles/INSTALL.dir
+C:/Study/hiredis/CMakeFiles/ALL_BUILD.dir
+C:/Study/hiredis/CMakeFiles/ZERO_CHECK.dir

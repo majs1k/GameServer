@@ -14,7 +14,7 @@
 
 NetServer::Session::Session()
 {
-	//acceptOverlapped_.type_ = IO_TYPE::ACCEPT;
+	acceptOverlapped_.type_ = IO_TYPE::ACCEPT;
 	sendOverlapped_.type_ = IO_TYPE::SEND;
 	recvOverlapped_.type_ = IO_TYPE::RECV;
 
@@ -32,6 +32,8 @@ void NetServer::Session::Initialize(uint64_t sessionId, std::string& ip, int por
 	sessionId_ = sessionId;
 	ip_ = ip;
 	port_ = port;
+	lastRecvTime_ = GetTickCount64();
+
 	ioCount_ = 1;
 	sendPending_ = false;
 
@@ -40,8 +42,6 @@ void NetServer::Session::Initialize(uint64_t sessionId, std::string& ip, int por
 	//Packet* packet = packetPool_.Alloc();
 	//packet->Clear(sizeof(NET_HEADER));
 	//recvPacket_ = packet;
-
-	lastRecvTime_ = GetTickCount64();
 }
 
 void NetServer::Session::Clear()
@@ -83,25 +83,24 @@ NetServer::NetServer()
 	}
 
 	schedulerThread_ = std::thread(SchedulerThread, this);
-	logicThread_ = std::thread(LogicThread, this);
 }
 
 NetServer::~NetServer()
 {
 	WSACleanup();
-	logicThread_.join();
 
 	schedulerThread_.join();
 }
 
-bool NetServer::Start(std::string ip, int port, int sessionMax, int concurrentCount, int workerCount)
+bool NetServer::Start(std::string ip, int port, int sessionMax, int concurrentMax, int workerMax)
 {
 	serverIp_ = ip;
 	serverPort_ = port;
 	sessionMax_ = sessionMax;
 	//sessionMap_.reserve(sessionMax_);
-	concurrentCount_ = concurrentCount;
-	workerCount_ = workerCount;
+	concurrentMax_ = concurrentMax;
+	workerMax_ = workerMax;
+	count_worker_ = workerMax_;
 
 	listenSocket_ = socket(AF_INET, SOCK_STREAM, 0);
 	if (listenSocket_ == INVALID_SOCKET)
@@ -120,46 +119,31 @@ bool NetServer::Start(std::string ip, int port, int sessionMax, int concurrentCo
 	//int nagleFlag = 1;
 	//setsockopt(listenSocket_, IPPROTO_TCP, TCP_NODELAY, reinterpret_cast<const char*>(&nagleFlag), sizeof(nagleFlag));
 
-	/// TCP Keep-Alive 활성화
-	//BOOL keepAlive = TRUE;
-	//setsockopt(listenSocket_, SOL_SOCKET, SO_KEEPALIVE, reinterpret_cast<const char*>(&keepAlive), sizeof(keepAlive));
-
-	//// Keep-Alive 설정
-	//tcp_keepalive keepAliveVals{};
-	//keepAliveVals.onoff = 1;
-	//keepAliveVals.keepalivetime = 5000;   // 5초
-	//keepAliveVals.keepaliveinterval = 1000; // 응답 없을 때 1초 간격
-
-	//DWORD bytesReturned = 0;
-
-	//WSAIoctl(listenSocket_, SIO_KEEPALIVE_VALS, &keepAliveVals, sizeof(keepAliveVals), nullptr, 0, &bytesReturned, nullptr, nullptr);
-
 	/// L4 송신버퍼 사이즈
 	// send 완료통지가 성공해야(ACK가 와야) 해당 소켓으로 다시 send 가능
 	// 페이지락 비용이 커널 복사 비용보다 클 수 있음?
 	//int sndBufSize = 0;
 	//setsockopt(listenSocket_, SOL_SOCKET, SO_SNDBUF, (const char*)(&sndBufSize), sizeof(sndBufSize));
 
-
-	workerCompletionPort_ = CreateIoCompletionPort(INVALID_HANDLE_VALUE, NULL, 0, concurrentCount_);
+	workerCompletionPort_ = CreateIoCompletionPort(INVALID_HANDLE_VALUE, NULL, 0, concurrentMax_);
 
 	/// 리슨소켓을 IOCP에 등록
 	CreateIoCompletionPort((HANDLE)listenSocket_, workerCompletionPort_, (u_long)0, 0);
 
-	for (int i = 0; i < workerCount_; i++)
+	for (int i = 0; i < workerMax_; i++)
 	{
 		HANDLE hThread = (HANDLE)_beginthreadex(nullptr, 0, WorkerThread, this, 0, nullptr);
 		workerThread_.push_back(hThread);
 	}
 
 	/// send 스레드
-	sendCompletionPort_ = CreateIoCompletionPort(INVALID_HANDLE_VALUE, NULL, 0, SEND_CONCURRENT_COUNT);
+	//sendCompletionPort_ = CreateIoCompletionPort(INVALID_HANDLE_VALUE, NULL, 0, SEND_CONCURRENT_MAX);
 
-	for (int i = 0; i < SEND_WORKER_COUNT + 0; i++)
-	{
-		HANDLE hThread = (HANDLE)_beginthreadex(nullptr, 0, SendThread, this, 0, nullptr);
-		sendThreads_.push_back(hThread);
-	}
+	//for (int i = 0; i < SEND_WORKER_MAX + 0; i++)
+	//{
+	//	HANDLE hThread = (HANDLE)_beginthreadex(nullptr, 0, SendThread, this, 0, nullptr);
+	//	sendThreads_.push_back(hThread);
+	//}
 
 	SOCKADDR_IN serverAddr;
 	ZeroMemory(&serverAddr, sizeof(serverAddr));
@@ -194,18 +178,6 @@ bool NetServer::Start(std::string ip, int port, int sessionMax, int concurrentCo
 		__debugbreak();
 	}
 
-	//GUID GuidDisconnectEx = WSAID_DISCONNECTEX;
-	//DWORD dwBytes1;
-
-	//int ret1 = WSAIoctl(listenSocket_, SIO_GET_EXTENSION_FUNCTION_POINTER, &GuidDisconnectEx, sizeof(GuidDisconnectEx),
-	//	&lpfnDisconnectex_, sizeof(lpfnDisconnectex_), &dwBytes1, NULL, NULL);
-
-	//if (ret1 == SOCKET_ERROR)
-	//{
-	//	printf("WSAIoctl failed with error: %u\n", WSAGetLastError());
-	//	__debugbreak();
-	//}
-
 	/// AcceptEx
 	//for (int i = 0; i < sessionMax_; i++)
 	//{
@@ -231,13 +203,11 @@ bool NetServer::Start(std::string ip, int port, int sessionMax, int concurrentCo
 
 	for (int i = 0; i < sessionMax_; i++)
 	{
+		/// 포인터 전달은 emplace_back이 의미 없음
 		sessions_.push_back(new Session());
 	}
 
 	hAcceptThread_ = (HANDLE)_beginthreadex(nullptr, 0, AcceptThread, this, 0, nullptr);
-
-	dbReadCompletionPort_ = CreateIoCompletionPort(INVALID_HANDLE_VALUE, NULL, 0, 1);
-	dbReadThread_ = std::thread(DbReadThread, this);
 
 	LOG("NETWORK", ELOG::SYSTEM_LEVEL, "server start");
 	return true;
@@ -252,20 +222,20 @@ void NetServer::Stop()
 	CloseHandle(hAcceptThread_);
 
 	// worker thread 종료
-	for (int i = 0; i < workerCount_; i++)
+	for (int i = 0; i < workerMax_; i++)
 	{
 		PostQueuedCompletionStatus(workerCompletionPort_, 0, 0, nullptr);
 	}
 
-	WaitForMultipleObjects(workerCount_, workerThread_.data(), TRUE, INFINITE);
+	WaitForMultipleObjects(workerMax_, workerThread_.data(), TRUE, INFINITE);
 
-	/// send thread 종료
-	for (int i = 0; i < SEND_WORKER_COUNT; i++)
-	{
-		PostQueuedCompletionStatus(sendCompletionPort_, 0, 0, nullptr);
-	}
+	/// send thread
+	//for (int i = 0; i < SEND_WORKER_MAX; i++)
+	//{
+	//	PostQueuedCompletionStatus(sendCompletionPort_, 0, 0, nullptr);
+	//}
 
-	for (int i = 0; i < workerCount_; i++)
+	for (int i = 0; i < workerMax_; i++)
 	{
 		CloseHandle(workerThread_[i]);
 	}
@@ -292,9 +262,6 @@ void NetServer::Stop()
 
 	// IOCP 삭제
 	CloseHandle(workerCompletionPort_);
-
-	CloseHandle(dbReadCompletionPort_);
-	dbReadThread_.join();
 
 	LOG("NETWORK", ELOG::SYSTEM_LEVEL, "server stop");
 }
@@ -323,7 +290,7 @@ bool NetServer::Disconnect(uint64_t sessionId)
 		return false;
 	}
 
-	disconnectCountTotal_++;
+	count_disconnect_++;
 	shutdown(session->socket_, SD_BOTH);
 	//LOG("NETWORK", ELOG::SYSTEM_LEVEL, "session disconn / id=0x%016llx / so=0x%016llx", session->sessionId_, session->socket_);
 	// 세션 보장용 카운트 감소
@@ -382,15 +349,14 @@ bool NetServer::SendPacket(uint64_t sessionId, Packet* packet)
 	packet->AddRef();
 	session->sendQueue_.Enqueue(packet);
 
-	sendMessageCount_++;
+	tps_send_++;
 
 	/// 기존 방식
 	//SendPost(session);
 
 	/// Send Thread 전달
-	sendWorkCount_++;
 	InterlockedIncrement(&session->ioCount_);
-	PostQueuedCompletionStatus(sendCompletionPort_, 0, (ULONG_PTR)session, nullptr);
+	PostQueuedCompletionStatus(workerCompletionPort_, 0, (ULONG_PTR)session, nullptr);
 
 	// 세션 보장용 카운트 감소
 	ReleaseSession(session);
@@ -426,8 +392,8 @@ void NetServer::AcceptFunc()
 
 void NetServer::CompleteAccept(SOCKET socket)
 {
-	acceptCount_++;
-	acceptCountTotal_++;
+	tps_accept_++;
+	count_accept_++;
 
 	SOCKADDR_IN clientAddr;
 	int len = sizeof(clientAddr);
@@ -446,7 +412,7 @@ void NetServer::CompleteAccept(SOCKET socket)
 		return;
 	}
 
-	if (sessionCount_ >= sessionMax_)
+	if (sessionCount_.load() >= sessionMax_)
 	{
 		LOG("NETWORK", ELOG::SYSTEM_LEVEL, "sessions full");
 		closesocket(socket);
@@ -471,72 +437,72 @@ void NetServer::CompleteAccept(SOCKET socket)
 	//LOG("NETWORK", ELOG::SYSTEM_LEVEL, "session create / id=0x%016llx / so=0x%016llx", session->sessionId_, session->socket_);
 
 	CreateIoCompletionPort((HANDLE)socket, workerCompletionPort_, (ULONG_PTR)session, 0);
-	InterlockedIncrement(&sessionCount_);
+	sessionCount_++;
 	OnAccept(session->sessionId_);
 	RecvPost(session);
 }
 
 
-//void NetServer::AcceptPost(Session* session)
-//{
-//	ZeroMemory(&session->acceptOverlapped_.overlapped_, sizeof(WSAOVERLAPPED));
-//
-//	/// AcceptEx 등록
-//	BOOL ret = lpfnAcceptEx_(listenSocket_, session->socket_, session->acceptBuffer,
-//		0, sizeof(sockaddr_in) + 16, sizeof(sockaddr_in) + 16,
-//		nullptr, (WSAOVERLAPPED*)(&session->acceptOverlapped_));
-//
-//	if (ret == FALSE)
-//	{
-//		int error = WSAGetLastError();
-//
-//		if (error == ERROR_IO_PENDING)
-//		{
-//			return;
-//		}
-//		else
-//		{
-//			printf("AcceptEx failed with error: %d\n", error);
-//			__debugbreak();
-//		}
-//	}
-//}
-//
-//void NetServer::CompleteAccept(Session* session)
-//{
-//	acceptCount_++;
-//	acceptCountTotal_++;
-//
-//	SOCKET acceptSocket = session->socket_;
-//
-//	/// 리슨소켓의 속성 상속
-//	setsockopt(acceptSocket, SOL_SOCKET, SO_UPDATE_ACCEPT_CONTEXT, (char*)&listenSocket_, sizeof(listenSocket_));
-//
-//	SOCKADDR_IN clientAddr;
-//	int len = sizeof(clientAddr);
-//
-//	getpeername(acceptSocket, (SOCKADDR*)&clientAddr, &len);
-//
-//	char str[16];
-//	InetNtopA(AF_INET, &clientAddr.sin_addr, str, 16);
-//	std::string ip = str;
-//	int port = ntohs(clientAddr.sin_port);
-//
-//	if (!OnConnectionRequest(ip, port))
-//		return;
-//
-//	uint64_t index = session->sessionId_ >> SESSION_INDEX_SHIFT;
-//	uint64_t sessionId = ++idSeed_ | (index << SESSION_INDEX_SHIFT);
-//
-//	session->Initialize(sessionId, ip, port);
-//
-//	LOG("NETWORK", ELOG::SYSTEM_LEVEL, "session create / id=0x%016llx / so=0x%016llx", session->sessionId_, session->socket_);
-//
-//	CreateIoCompletionPort((HANDLE)acceptSocket, hNetworkIOCP_, (ULONG_PTR)session, 0);
-//	InterlockedIncrement(&(sessionCount_));
-//	OnAccept(session->sessionId_);
-//	RecvPost(session);
-//}
+void NetServer::AcceptPost(Session* session)
+{
+	ZeroMemory(&session->acceptOverlapped_.overlapped_, sizeof(WSAOVERLAPPED));
+
+	/// AcceptEx 등록
+	BOOL ret = lpfnAcceptEx_(listenSocket_, session->socket_, session->acceptBuffer,
+		0, sizeof(sockaddr_in) + 16, sizeof(sockaddr_in) + 16,
+		nullptr, (WSAOVERLAPPED*)(&session->acceptOverlapped_));
+
+	if (ret == FALSE)
+	{
+		int error = WSAGetLastError();
+
+		if (error == ERROR_IO_PENDING)
+		{
+			return;
+		}
+		else
+		{
+			printf("AcceptEx failed with error: %d\n", error);
+			__debugbreak();
+		}
+	}
+}
+
+void NetServer::CompleteAccept(Session* session)
+{
+	tps_accept_++;
+	count_accept_++;
+
+	SOCKET acceptSocket = session->socket_;
+
+	/// 리슨소켓의 속성 상속
+	setsockopt(acceptSocket, SOL_SOCKET, SO_UPDATE_ACCEPT_CONTEXT, (char*)&listenSocket_, sizeof(listenSocket_));
+
+	SOCKADDR_IN clientAddr;
+	int len = sizeof(clientAddr);
+
+	getpeername(acceptSocket, (SOCKADDR*)&clientAddr, &len);
+
+	char str[16];
+	InetNtopA(AF_INET, &clientAddr.sin_addr, str, 16);
+	std::string ip = str;
+	int port = ntohs(clientAddr.sin_port);
+
+	if (!OnConnectionRequest(ip, port))
+		return;
+
+	uint64_t index = session->sessionId_ >> SESSION_INDEX_SHIFT;
+	uint64_t sessionId = ++idSeed_ | (index << SESSION_INDEX_SHIFT);
+
+	session->Initialize(sessionId, ip, port);
+
+	LOG("NETWORK", ELOG::SYSTEM_LEVEL, "session create / id=0x%016llx / so=0x%016llx", session->sessionId_, session->socket_);
+
+	CreateIoCompletionPort((HANDLE)acceptSocket, workerCompletionPort_, (ULONG_PTR)session, 0);
+	sessionCount_++;
+	OnAccept(session->sessionId_);
+	RecvPost(session);
+}
 
 unsigned int __stdcall NetServer::WorkerThread(void* param)
 {
@@ -556,22 +522,18 @@ void NetServer::WorkerFunc()
 		//session = nullptr;
 		//numOfBytes = 0;
 
+		count_worker_--;
+
 		// GQCS 호출 반환시 overlapped 구조체 무조건 세팅
 		BOOL ret = GetQueuedCompletionStatus(workerCompletionPort_, &numOfBytes, reinterpret_cast<PULONG_PTR>(&session), &overlapped_, INFINITE);
+
+		count_worker_++;
 
 		if (overlapped_ == nullptr && session == nullptr && numOfBytes == 0)
 		{
 			LOG("NETWORK", ELOG::SYSTEM_LEVEL, "worker thread stop");
 			return;
 		}
-
-		/// TODO: 테스트
-		//if (overlapped_ == (LPOVERLAPPED)PROTOCOL_SEND_PACKET && numOfBytes == PROTOCOL_SEND_PACKET)
-		//{
-		//	SendPost(session);
-		//	ReleaseSession(session);
-		//	continue;
-		//}
 
 		if (!ret)
 		{
@@ -625,6 +587,14 @@ void NetServer::WorkerFunc()
 			}
 		}
 
+		/// WSASend() 호출
+		if(overlapped_ == nullptr)
+		{
+			SendPost(session);
+			ReleaseSession(session);
+			continue;
+		}
+
 		// 문법상 캐스팅 후 멤버 접근
 		IO_TYPE type = reinterpret_cast<OverlappedEx*>(overlapped_)->type_;
 
@@ -645,56 +615,13 @@ void NetServer::WorkerFunc()
 		{
 			CompleteSend(session, numOfBytes);
 		}
-		//else if (type == IO_TYPE::ACCEPT)
-		//{
-		//	/// Accept 완료 통지는 Completion Key로 listenSocket이 오므로 반드시 따로 처리
-		//	Session* sess = reinterpret_cast<Session*>(overlapped_);
-
-		//	CompleteAccept(sess);
-		//}
-		else
+		else if (type == IO_TYPE::ACCEPT)
 		{
-			__debugbreak();
+			/// Accept 완료 통지는 Completion Key로 listenSocket이 오므로 반드시 따로 처리
+			Session* sess = reinterpret_cast<Session*>(overlapped_);
+
+			CompleteAccept(sess);
 		}
-	}
-}
-
-
-unsigned int __stdcall NetServer::SendThread(void* param)
-{
-	NetServer* server = (NetServer*)param;
-	server->SendFunc();
-	return 0;
-}
-
-void NetServer::SendFunc()
-{
-	DWORD numOfBytes;
-	Session* session;
-	OVERLAPPED* overlapped_;
-
-	while (1)
-	{
-		//session = nullptr;
-		//numOfBytes = 0;
-
-		// GQCS 호출 반환시 overlapped 구조체 무조건 세팅
-		BOOL ret = GetQueuedCompletionStatus(sendCompletionPort_, &numOfBytes, reinterpret_cast<PULONG_PTR>(&session), &overlapped_, INFINITE);
-
-		if (overlapped_ == nullptr && session == nullptr && numOfBytes == 0)
-		{
-			LOG("NETWORK", ELOG::SYSTEM_LEVEL, "send thread stop");
-			return;
-		}
-
-		if (!ret)
-		{
-			__debugbreak();
-		}
-
-		sendWorkCount_--;
-		SendPost(session);
-		ReleaseSession(session);
 	}
 }
 
@@ -704,10 +631,12 @@ void NetServer::SchedulerThread(NetServer* server)
 
 	while (!server->shutdown_)
 	{
-		if (cnt % 20 == 0)
+		if (cnt % 10 == 0)
 		{
-			//server->CheckTimeout();
+			server->CheckTimeout();
 		}
+
+		server->Monitoring();
 
 		cnt++;
 
@@ -715,7 +644,6 @@ void NetServer::SchedulerThread(NetServer* server)
 	}
 }
 
-/// TODO: 수정
 void NetServer::CheckTimeout()
 {
 	for (auto& session : sessions_)
@@ -723,23 +651,30 @@ void NetServer::CheckTimeout()
 		if (session->ioCount_ == 0)
 			continue;
 
+		bool releasePending = false;
 		// 세션 보장용 카운트 증가
 		while (1)
 		{
 			int count = session->ioCount_;
 
 			if (count & RELEASE_MASK)
-				continue;
+			{
+				releasePending = true;
+				break;
+			}
 
 			if (InterlockedCompareExchange(&session->ioCount_, count + 1, count) == count)
 				break;
 		}
 
+		if (releasePending == true)
+			continue;
+
 		int64_t timeDiff = GetTickCount64() - session->lastRecvTime_;
 
 		if (timeDiff > TIMEOUT_MS)
 		{
-			timeoutCountTotal_++;
+			count_timeout_++;
 			Disconnect(session->sessionId_);
 		}
 
@@ -753,6 +688,61 @@ std::string NetServer::GetSessionIp(uint64_t sessionId)
 	Session* session = sessions_[GetSessionIndex(sessionId)];
 	return session->ip_;
 }
+
+//static void LogicThread(NetServer* server)
+//{
+//	while (!server->shutdown_)
+//	{
+//		server->ProcessMessageQueue();
+//	}
+//}
+//
+//void ProcessMessageQueue()
+//{
+//	while (1)
+//	{
+//		Message* message;
+//		bool ret = messageQueue_.Dequeue(message);
+//
+//		if (ret == false)
+//			break;
+//
+//		uint64_t sessionId = message->sessionId_;
+//		Packet* packet = message->packet_;
+//		ushort protocol = message->protocol_;
+//		ushort type = message->type_;
+//
+//
+//		ProcessPacket(sessionId, packet, protocol, type);
+//
+//		if (packet != nullptr)
+//		{
+//			packet->Free();
+//		}
+//
+//		messagePool_.Free(message);
+//	}
+//}
+//
+//void ProcessPacket(uint64_t sessionId, Packet* packet, ushort protocol, ushort type = 0)
+//{
+//	bool success;
+//
+//	if (protocol == NETWORK_PACKET_PROTOCOL)
+//	{
+//		tps_network_++;
+//		success = dispatcher_.DispatchPacket(sessionId, packet, type);
+//	}
+//	else
+//	{
+//		success = OnRecvPacket(sessionId, packet, protocol);
+//	}
+//
+//	if (!success)
+//	{
+//		Disconnect(sessionId);
+//	}
+//}
 
 // ===================================================================
 // Socket Error Code

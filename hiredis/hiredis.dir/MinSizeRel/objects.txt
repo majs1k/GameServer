@@ -1,0 +1,7 @@
+C:/Study/hiredis/hiredis.dir/MinSizeRel/alloc.obj
+C:/Study/hiredis/hiredis.dir/MinSizeRel/async.obj
+C:/Study/hiredis/hiredis.dir/MinSizeRel/hiredis.obj
+C:/Study/hiredis/hiredis.dir/MinSizeRel/net.obj
+C:/Study/hiredis/hiredis.dir/MinSizeRel/read.obj
+C:/Study/hiredis/hiredis.dir/MinSizeRel/sds.obj
+C:/Study/hiredis/hiredis.dir/MinSizeRel/sockcompat.obj

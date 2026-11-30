@@ -101,8 +101,8 @@ private:
 
 	HANDLE workerCompletionPort_;
 	std::vector<HANDLE> workerThread_;
-	int concurrentCount_;
-	int workerCount_;
+	int concurrentMax_;
+	int workerMax_;
 
 	HANDLE hAcceptThread_;
 	SOCKET listenSocket_;
@@ -136,7 +136,7 @@ private:
 
 protected:
 
-	LONG sessionCount_ = 0;
+	std::atomic<int> sessionCount_ = 0;
 	int sessionMax_;
 	std::thread schedulerThread_;
 	constexpr static int TIMEOUT_MS = 40'000;
@@ -159,7 +159,6 @@ private:
 	void CompleteAccept(Session* session);
 
 	LPFN_ACCEPTEX lpfnAcceptEx_;
-	//LPFN_DISCONNECTEX lpfnDisconnectex_;
 
 	// ============================================================================
 	// Network
@@ -182,21 +181,21 @@ private:
 
 	HANDLE sendCompletionPort_;
 	std::vector<HANDLE> sendThreads_;
-	constexpr static int SEND_CONCURRENT_COUNT = 4;
-	constexpr static int SEND_WORKER_COUNT = 4;
+	constexpr static int SEND_CONCURRENT_MAX = 4;
+	constexpr static int SEND_WORKER_MAX = 4;
 
 	// ============================================================================
 	// Counter
 	// ============================================================================
 protected:
 
-	std::atomic<int> acceptCount_ = 0;
-	std::atomic<int> recvMessageCount_ = 0;
-	std::atomic<int> sendMessageCount_ = 0;
-	std::atomic<int> acceptCountTotal_ = 0;
-	std::atomic<int> disconnectCountTotal_ = 0;
-	std::atomic<int> sendWorkCount_ = 0;
-	std::atomic<int> timeoutCountTotal_ = 0;
+	std::atomic<int> tps_accept_ = 0;
+	std::atomic<int> tps_recv_ = 0;
+	std::atomic<int> tps_send_ = 0;
+	std::atomic<int> count_accept_ = 0;
+	std::atomic<int> count_disconnect_ = 0;
+	std::atomic<int> count_sendworker_ = 0;
+	std::atomic<int> count_timeout_ = 0;
 
 	// ============================================================================
 	// Debugging

@@ -8,7 +8,7 @@ bool RpcDispatcher::DispatchPacket(uint64_t sessionId, Packet* packet, unsigned 
     {
     case 1:
     {
-        stub_->messageCount_CS_ReqEnterChatServer_++;
+        stub_->tps_CS_ReqEnterServer_++;
 
 		int64_t playerId;
 		Email email;
@@ -20,11 +20,11 @@ bool RpcDispatcher::DispatchPacket(uint64_t sessionId, Packet* packet, unsigned 
         if (packet->IsError())
             return false;
 
-        return stub_->CS_ReqEnterChatServer(sessionId, playerId, email, nickname, sessionKey);
+        return stub_->CS_ReqEnterServer(sessionId, playerId, email, nickname, sessionKey);
     }
     case 2:
     {
-        stub_->messageCount_SC_ResEnterChatServer_++;
+        stub_->tps_SC_ResEnterServer_++;
 
 		byte status;
 		int64_t playerId;
@@ -34,11 +34,11 @@ bool RpcDispatcher::DispatchPacket(uint64_t sessionId, Packet* packet, unsigned 
         if (packet->IsError())
             return false;
 
-        return stub_->SC_ResEnterChatServer(sessionId, status, playerId);
+        return stub_->SC_ResEnterServer(sessionId, status, playerId);
     }
     case 3:
     {
-        stub_->messageCount_CS_ReqSectorMove_++;
+        stub_->tps_CS_ReqSectorMove_++;
 
 		int64_t playerId;
 		ushort sectorX;
@@ -53,7 +53,7 @@ bool RpcDispatcher::DispatchPacket(uint64_t sessionId, Packet* packet, unsigned 
     }
     case 4:
     {
-        stub_->messageCount_SC_ResSectorMove_++;
+        stub_->tps_SC_ResSectorMove_++;
 
 		int64_t playerId;
 		ushort sectorX;
@@ -68,7 +68,7 @@ bool RpcDispatcher::DispatchPacket(uint64_t sessionId, Packet* packet, unsigned 
     }
     case 5:
     {
-        stub_->messageCount_CS_ReqChat_++;
+        stub_->tps_CS_ReqChat_++;
 
 		int64_t playerId;
 		Chat chat;
@@ -82,7 +82,7 @@ bool RpcDispatcher::DispatchPacket(uint64_t sessionId, Packet* packet, unsigned 
     }
     case 6:
     {
-        stub_->messageCount_SC_ResChat_++;
+        stub_->tps_SC_ResChat_++;
 
 		int64_t playerId;
 		Email email;
@@ -98,7 +98,7 @@ bool RpcDispatcher::DispatchPacket(uint64_t sessionId, Packet* packet, unsigned 
     }
     case 7:
     {
-        stub_->messageCount_CS_ReqHeartbeat_++;
+        stub_->tps_CS_ReqHeartbeat_++;
 
 
         *packet;
@@ -110,7 +110,7 @@ bool RpcDispatcher::DispatchPacket(uint64_t sessionId, Packet* packet, unsigned 
     }
     case 101:
     {
-        stub_->messageCount_CS_ReqLogin_++;
+        stub_->tps_CS_ReqLogin_++;
 
 		int64_t userId;
 		SessionKey sessionKey;
@@ -124,7 +124,7 @@ bool RpcDispatcher::DispatchPacket(uint64_t sessionId, Packet* packet, unsigned 
     }
     case 102:
     {
-        stub_->messageCount_SC_ResLogin_++;
+        stub_->tps_SC_ResLogin_++;
 
 		int64_t userId;
 		byte status;

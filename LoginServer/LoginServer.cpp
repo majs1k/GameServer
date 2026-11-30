@@ -8,16 +8,12 @@ LoginServer::LoginServer()
 {
 	proxy_.owner_ = this;
 	dispatcher_.stub_ = this;
-	threadType_ = THREAD_TYPE::MULTI;
 
 	CreateTable();
-
-	monitorThread_ = std::thread(MonitorThread, this);
 }
 
 LoginServer::~LoginServer()
 {
-	monitorThread_.join();
 }
 
 bool LoginServer::OnConnectionRequest(const std::string& ip, int port)
@@ -37,41 +33,30 @@ void LoginServer::OnRecv(uint64_t sessionId, Packet* packet)
 {
 }
 
-void LoginServer::MonitorThread(LoginServer* server)
-{
-	while (!server->shutdown_)
-	{
-		server->Monitoring();
-
-		Sleep(1'000);
-	}
-}
-
 void LoginServer::Monitoring()
 {
-	int acceptCount = acceptCount_.exchange(0);
-	int procMessgaeCount = procMessageCount_.exchange(0);
-	int recvMessageCount = recvMessageCount_.exchange(0);
-	int sendMessageCount = sendMessageCount_.exchange(0);
+	int tps_accept = tps_accept_.exchange(0);
+	int tps_logic = tps_logic_.exchange(0);
+	int tps_recv = tps_recv_.exchange(0);
+	int tps_send = tps_send_.exchange(0);
 
-	printf("=========================\n");
-	printf("LOGIN SERVER\n");
-	printf("=========================\n\n");
+	printf("-------------------------\n");
+	printf("        Login SERVER\n");
+	printf("-------------------------\n");
 
-	printf("Session	   : %d\n", sessionCount_);
+	printf("%14s : %8d\n\n", "Session", sessionCount_.load());
 
-	printf("Accept     : %d\n", acceptCountTotal_.load());
-	printf("Discon     : %d\n", disconnectCountTotal_.load());
-	printf("Timeout    : %d\n\n", timeoutCountTotal_.load());
+	printf("%14s : %8d\n", "Accept", count_accept_.load());
+	printf("%14s : %8d\n", "Discon", count_disconnect_.load());
+	printf("%14s : %8d\n", "Timeout", count_timeout_.load());
+	printf("%14s : %8d / %2d\n", "Worker", count_worker_.load(), workerMax_);
 
-	printf("Accept TPS : %d\n", acceptCount);
-	printf("SendWork   : %d\n", sendWorkCount_.load());
-	printf("Update TPS : %d\n", procMessgaeCount);
-	printf("Recv   TPS : %d\n", recvMessageCount);
-	printf("Send   TPS : %d\n\n", sendMessageCount);
+	printf("%14s : %8d\n", "Accept TPS", tps_accept);
+	printf("%14s : %8d\n", "Update TPS", tps_logic);
+	printf("%14s : %8d\n", "Recv TPS", tps_recv);
+	printf("%14s : %8d\n\n", "Send TPS", tps_send);
 
-	printf("Packet  Pool : %d\n", packetPool_.Capacity());
-	printf("Message Pool : %d\n\n", messagePool_.Capacity());
+	printf("%14s : %8d\n\n", "Packet Pool", packetPool_.Capacity());
 }
 
 void LoginServer::CreateTable()

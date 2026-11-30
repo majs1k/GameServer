@@ -4,10 +4,11 @@
 #include <winsock2.h>
 #endif
 
-#include <hiredis.h>
 #include <string>
 
 #include "../Utils/ConfigLoader.h"
+#include "../../hiredis-master/hiredis.h"
+
 
 class Redis
 {
@@ -53,7 +54,6 @@ public:
 		return context_ != nullptr && context_->err == 0;
 	}
 
-	/// TODO: ¼öÁ¤
 	bool Set(const std::string& key, const std::string& value, bool onlyNotExist = false, int expireSeconds = 0)
 	{
 		if (!IsConnected())

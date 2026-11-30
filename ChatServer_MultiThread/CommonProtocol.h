@@ -223,18 +223,6 @@ struct Nickname
 struct SessionKey
 {
 	char sessionKey_[64];
-
-	SessionKey() = default;
-
-	bool operator==(const SessionKey& other) const
-	{
-		return strcmp(sessionKey_, other.sessionKey_) == 0;
-	}
-
-	bool operator!=(const SessionKey& other) const
-	{
-		return !(*this == other);
-	}
 };
 
 struct Chat

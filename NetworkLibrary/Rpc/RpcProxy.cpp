@@ -2,7 +2,7 @@
 #include "RpcProxy.h"
 
 
-void RpcProxy::CS_ReqEnterChatServer(uint64_t sessionId, int64_t playerId, Email& email, Nickname& nickname, SessionKey& sessionKey)
+void RpcProxy::CS_ReqEnterServer(uint64_t sessionId, int64_t playerId, Email& email, Nickname& nickname, SessionKey& sessionKey)
 {
     Packet* packet = packetPool_.Alloc();
     packet->Initialize(sizeof(NET_HEADER));
@@ -15,7 +15,7 @@ void RpcProxy::CS_ReqEnterChatServer(uint64_t sessionId, int64_t playerId, Email
     packet->Free();
 }
 
-void RpcProxy::SC_ResEnterChatServer(uint64_t sessionId, byte status, int64_t playerId)
+void RpcProxy::SC_ResEnterServer(uint64_t sessionId, byte status, int64_t playerId)
 {
     Packet* packet = packetPool_.Alloc();
     packet->Initialize(sizeof(NET_HEADER));
@@ -120,7 +120,7 @@ void RpcProxy::SC_ResLogin(uint64_t sessionId, int64_t userId, byte status, Emai
 }
 
 
-void RpcProxy::CS_ReqEnterChatServer(std::vector<uint64_t>& sessionIds, int64_t playerId, Email& email, Nickname& nickname, SessionKey& sessionKey)
+void RpcProxy::CS_ReqEnterServer(std::vector<uint64_t>& sessionIds, int64_t playerId, Email& email, Nickname& nickname, SessionKey& sessionKey)
 {
     Packet* packet = packetPool_.Alloc();
     packet->Initialize(sizeof(NET_HEADER));
@@ -136,7 +136,7 @@ void RpcProxy::CS_ReqEnterChatServer(std::vector<uint64_t>& sessionIds, int64_t 
     packet->Free();
 }
 
-void RpcProxy::SC_ResEnterChatServer(std::vector<uint64_t>& sessionIds, byte status, int64_t playerId)
+void RpcProxy::SC_ResEnterServer(std::vector<uint64_t>& sessionIds, byte status, int64_t playerId)
 {
     Packet* packet = packetPool_.Alloc();
     packet->Initialize(sizeof(NET_HEADER));

@@ -3,7 +3,7 @@
   "Port": 12001,
   "SessionMax": 20000,
   "ConcurrentCount": 8,
-  "WorkerCount": 8,
+  "WorkerCount": 16,
 
   "DBHost": "tcp://127.0.0.1:3306",
   "DBUser": "root",

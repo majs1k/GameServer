@@ -128,16 +128,6 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="TestServer.cpp" />
-    <ClCompile Include="TestServerMain.cpp" />
-  </ItemGroup>
-  <ItemGroup>
-    <ClInclude Include="TestServer.h" />
-  </ItemGroup>
-  <ItemGroup>
-    <None Include="TestConfig.json" />
-  </ItemGroup>
-  <ItemGroup>
     <ProjectReference Include="..\NetworkLibrary\NetworkLibrary.vcxproj">
       <Project>{61010835-6b4a-49b1-95e9-b4fdf1a96194}</Project>
     </ProjectReference>

@@ -1,21 +1,54 @@
 #include "ChatServer.h"
 #include "Utils/Logger.h"
 
+//virtual bool OnRecvPacket(uint64_t sessionId, Packet* packet, ushort protocol)
+//{
+//	switch (protocol)
+//	{
+//	case IN_CREATE_PLAYER:
+
+//		tps_SS_CreatePlayer_++;
+//		return IN_CreatePlayer(sessionId);
+//		break;
+
+//	case IN_REMOVE_PLAYER:
+
+//		tps_SS_RemovePlayer_++;
+//		return IN_RemovePlayer(sessionId);
+//		break;
+
+//	default:
+
+//		__debugbreak();
+//	}
+//}
 
 void ChatServer::CreatePlayer(uint64_t sessionId)
 {
-	Message* message = messagePool_.Alloc();
-	message->Initialize(sessionId, nullptr, IN_CREATE_PLAYER);
+	//Message* message = messagePool_.Alloc();
+	//message->Initialize(sessionId, nullptr, IN_CREATE_PLAYER);
 
-	messageQueue_.Enqueue(message);
+	//messageQueue_.Enqueue(message);
+
+	std::lock_guard<std::recursive_mutex> lock(logicLock_);
+
+	tps_logic_++;
+	tps_SS_CreatePlayer_++;
+	IN_CreatePlayer(sessionId);
 }
 
 void ChatServer::RemovePlayer(uint64_t sessionId)
 {
-	Message* message = messagePool_.Alloc();
-	message->Initialize(sessionId, nullptr, IN_REMOVE_PLAYER);
+	//Message* message = messagePool_.Alloc();
+	//message->Initialize(sessionId, nullptr, IN_REMOVE_PLAYER);
 
-	messageQueue_.Enqueue(message);
+	//messageQueue_.Enqueue(message);
+
+	std::lock_guard<std::recursive_mutex> lock(logicLock_);
+
+	tps_logic_++;
+	tps_SS_RemovePlayer_++;
+	IN_RemovePlayer(sessionId);
 }
 
 bool ChatServer::IN_CreatePlayer(uint64_t sessionId)

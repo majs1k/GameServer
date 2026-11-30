@@ -122,24 +122,33 @@ void NetServer::CompleteRecv(Session* session, int numOfBytes)
 			return;
 		}
 
-		recvMessageCount_++;
+		tps_recv_++;
 
-		/// TODO: 수정
-		//OnRecv(session->sessionId_, packet);
 		unsigned short type;
 		*packet >> type;
 
-		if (threadType_ == THREAD_TYPE::SINGLE)
-		{
-			Message* message = messagePool_.Alloc();
-			message->Initialize(session->sessionId_, packet, NETWORK_PACKET_PROTOCOL, type);
-			packet->AddRef();
+		/// 1
+		//OnRecv(session->sessionId_, packet);
 
-			messageQueue_.Enqueue(message);
-		}
-		else if (threadType_ == THREAD_TYPE::MULTI)
+		/// 2
+		//Message* message = messagePool_.Alloc();
+		//message->Initialize(session->sessionId_, packet, NETWORK_PACKET_PROTOCOL, type);
+		//packet->AddRef();
+
+		//messageQueue_.Enqueue(message);
+
+		/// 3
+		//ProcessPacket(session->sessionId_, packet, NETWORK_PACKET_PROTOCOL, type);
+
+		/// 4
+		bool success;
+
+		tps_logic_++;
+		success = dispatcher_.DispatchPacket(session->sessionId_, packet, type);
+		
+		if (!success)
 		{
-			ProcessPacket(session->sessionId_, packet, NETWORK_PACKET_PROTOCOL, type);
+			Disconnect(session->sessionId_);
 		}
 
 		packet->Free();
@@ -264,7 +273,7 @@ void NetServer::CompleteRecv(Session* session, int numOfBytes)
 //			processedBytes += (headerSize + bodySize);
 //			remainBytes = totalBytes - processedBytes;
 //
-//			++recvMessageCount_;
+//			++tps_recv_;
 //			OnRecv(session->sessionId_, session->recvPacket_);
 //
 //			completeFirstLoop = true;
@@ -295,7 +304,7 @@ void NetServer::CompleteRecv(Session* session, int numOfBytes)
 //			processedBytes += (headerSize + bodySize);
 //			remainBytes = totalBytes - processedBytes;
 //
-//			++recvMessageCount_;
+//			++tps_recv_;
 //			OnRecv(session->sessionId_, packet);
 //
 //			packet->Free();
@@ -348,7 +357,7 @@ void NetServer::CompleteRecv(Session* session, int numOfBytes)
 //	//	processedBytes += packetSize;
 //	//	remainBytes = totalBytes - processedBytes;
 //
-//	//	++recvMessageCount_;
+//	//	++tps_recv_;
 //
 //	//	OnRecv(session->sessionId_, packet);
 //
@@ -488,7 +497,7 @@ void NetServer::ReleaseSession(Session* session)
 		// 컨텐츠에 세션 종료를 알림
 		OnRelease(session->sessionId_);
 		session->Clear();
-		InterlockedDecrement(&sessionCount_);
+		sessionCount_--;
 		//LOG("NETWORK", ELOG::SYSTEM_LEVEL, "session release / id=0x%016llx / so=0x%016llx", session->sessionId_, session->socket_);
 
 		/// accept 스레드 사용 시

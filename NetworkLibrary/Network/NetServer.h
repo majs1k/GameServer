@@ -48,11 +48,12 @@ private:
 	// 클라이언트 세션
 	struct Session
 	{
-		//OverlappedEx acceptOverlapped_;
+		OverlappedEx acceptOverlapped_;
 		SOCKET socket_;
 		uint64_t sessionId_;
 		std::string ip_;
 		int port_;
+		uint64_t lastRecvTime_;
 
 		//RingBuffer sendQueue_{ SEND_SIZE };
 		//std::queue<Packet*> sendQueue_;
@@ -64,12 +65,10 @@ private:
 
 		OverlappedEx sendOverlapped_;
 		OverlappedEx recvOverlapped_;
-		LONG ioCount_;
+		LONG ioCount_ = 0;
 		LONG sendPending_;
-		//char acceptBuffer[100];
+		char acceptBuffer[100];
 		//std::recursive_mutex sessionLock_;
-
-		uint64_t lastRecvTime_;
 
 		Session();
 		~Session();
@@ -83,7 +82,7 @@ public:
 	NetServer();
 	virtual ~NetServer();
 
-	bool Start(std::string ip, int port, int sessionMax, int concurrentCount, int workerCount);
+	bool Start(std::string ip, int port, int sessionMax, int concurrentMax, int workerMax);
 	void Stop();
 	bool Disconnect(uint64_t sessionId);
 	bool SendPacket(uint64_t sessionId, Packet* packet);
@@ -107,15 +106,16 @@ private:
 
 	HANDLE workerCompletionPort_;
 	std::vector<HANDLE> workerThread_;
-	int concurrentCount_;
-	int workerCount_;
 
 	HANDLE hAcceptThread_;
 	SOCKET listenSocket_;
 	std::string serverIp_;
 	int serverPort_;
 
-	constexpr static int PROTOCOL_SEND_PACKET = 1;
+protected:
+
+	int concurrentMax_;
+	int workerMax_;
 
 	// ============================================================================
 	// Session
@@ -124,8 +124,6 @@ private:
 
 	uint64_t GetSessionId(uint64_t sessionId);
 	int GetSessionIndex(uint64_t sessionId);
-	static void SchedulerThread(NetServer* server);
-	void CheckTimeout();
 
 private:
 
@@ -142,10 +140,8 @@ private:
 
 protected:
 
-	LONG sessionCount_ = 0;
+	std::atomic<int> sessionCount_ = 0;
 	int sessionMax_;
-	std::thread schedulerThread_;
-	constexpr static int TIMEOUT_MS = 40'000;
 
 	// ============================================================================
 	// Accept Thread
@@ -165,7 +161,6 @@ private:
 	void CompleteAccept(Session* session);
 
 	LPFN_ACCEPTEX lpfnAcceptEx_;
-	//LPFN_DISCONNECTEX lpfnDisconnectex_;
 
 	// ============================================================================
 	// Network
@@ -178,132 +173,85 @@ private:
 	void CompleteSend(Session* session, int numOfBytes);
 	void ReleaseSession(Session* session);
 
-	// ===================================================================================== //
-	// Message
-	// ===================================================================================== //
-	/// TODO: 확인 후 이후 수정
+	// ============================================================================
+	// Logic Thread
+	// ============================================================================
 protected:
+	//static void LogicThread(NetServer* server);
 
-	struct Message
-	{
-		uint64_t sessionId_;
-		Packet* packet_;
-		unsigned short protocol_;
-		unsigned short type_;
-
-		void Initialize(uint64_t sessionId, Packet* packet, unsigned short protocol, unsigned short type = 0)
-		{
-			sessionId_ = sessionId;
-			packet_ = packet;
-			protocol_ = protocol;
-			type_ = type;
-		}
-	};
-
-	static void LogicThread(NetServer* server)
-	{
-		while (!server->shutdown_)
-		{
-			server->ProcessMessageQueue();
-		}
-	}
-
-	void ProcessMessageQueue()
-	{
-		while (1)
-		{
-			Message* message;
-			bool ret = messageQueue_.Dequeue(message);
-
-			if (ret == false)
-				break;
-
-			uint64_t sessionId = message->sessionId_;
-			Packet* packet = message->packet_;
-			ushort protocol = message->protocol_;
-			ushort type = message->type_;
-
-			/// TODO: 위치수정?
-			procMessageCount_++;
-
-			ProcessPacket(sessionId, packet, protocol, type);
-
-			if (packet != nullptr)
-			{
-				packet->Free();
-			}
-
-			messagePool_.Free(message);
-		}
-	}
-
-	void ProcessPacket(uint64_t sessionId, Packet* packet, ushort protocol, ushort type)
-	{
-		bool success;
-
-		if (protocol == NETWORK_PACKET_PROTOCOL)
-		{
-			messageCount_CS_NETWORK_PACKET_++;
-			success = dispatcher_.DispatchPacket(sessionId, packet, type);
-		}
-		else
-		{
-			success = OnRecvPacket(sessionId , packet, protocol);
-		}
-
-		if (!success)
-		{
-			Disconnect(sessionId);
-		}
-	}
-
-	virtual bool OnRecvPacket(uint64_t sessionId, Packet* packet, ushort protocol) = 0;
-
-	MemoryPoolTls<Message> messagePool_;
-	LockFreeQueue<Message*> messageQueue_;
-
-	std::atomic<int> procMessageCount_ = 0;
-	std::atomic<int> messageCount_CS_NETWORK_PACKET_ = 0;
-
-	std::thread logicThread_;
+	//std::thread logicThread_;
 	RpcDispatcher dispatcher_;
 
-	/// TODO: 수정?
-	constexpr static ushort NETWORK_PACKET_PROTOCOL = 0;
-
-	enum THREAD_TYPE
-	{
-		SINGLE = 0,
-		MULTI = 1,
-	};
-
-	THREAD_TYPE threadType_ = THREAD_TYPE::SINGLE;
+	std::recursive_mutex logicLock_;
+	std::recursive_mutex dbReadLock_;
+	std::recursive_mutex dbWriteLock_;
 
 	// ============================================================================
-	// Send Thread
+	// Scheduler Thread
 	// ============================================================================
 private:
 
-	static unsigned int __stdcall SendThread(void* param);
-	void SendFunc();
+	static void SchedulerThread(NetServer* server);
+	void CheckTimeout();
+	virtual void Monitoring() {}
 
-	HANDLE sendCompletionPort_;
-	std::vector<HANDLE> sendThreads_;
-	constexpr static int SEND_CONCURRENT_COUNT = 4;
-	constexpr static int SEND_WORKER_COUNT = 4;
+	std::thread schedulerThread_;
+	constexpr static int TIMEOUT_MS = 40'000;
 
 	// ============================================================================
 	// Counter
 	// ============================================================================
 protected:
 
-	std::atomic<int> acceptCount_ = 0;
-	std::atomic<int> recvMessageCount_ = 0;
-	std::atomic<int> sendMessageCount_ = 0;
-	std::atomic<int> acceptCountTotal_ = 0;
-	std::atomic<int> disconnectCountTotal_ = 0;
-	std::atomic<int> sendWorkCount_ = 0;
-	std::atomic<int> timeoutCountTotal_ = 0;
+	std::atomic<int> tps_accept_ = 0;
+	std::atomic<int> tps_recv_ = 0;
+	std::atomic<int> tps_send_ = 0;
+	std::atomic<int> count_accept_ = 0;
+	std::atomic<int> count_disconnect_ = 0;
+	std::atomic<int> count_timeout_ = 0;
+	std::atomic<int> count_worker_ = 0;
+	std::atomic<int> tps_logic_ = 0;
+	std::atomic<int> tps_dbread_ = 0;
+	std::atomic<int> tps_dbwrite_ = 0;
+
+	// ============================================================================
+	// MySQL
+	// ============================================================================
+protected:
+
+	MySQLTls mysql_;
+	RedisTls redis_;
+
+	// ===================================================================================== //
+	// Message
+	// ===================================================================================== //
+protected:
+
+	//struct Message
+	//{
+	//	uint64_t sessionId_;
+	//	Packet* packet_;
+	//	unsigned short protocol_;
+	//	unsigned short type_;
+
+	//	void Initialize(uint64_t sessionId, Packet* packet, unsigned short protocol, unsigned short type = 0)
+	//	{
+	//		sessionId_ = sessionId;
+	//		packet_ = packet;
+	//		protocol_ = protocol;
+	//		type_ = type;
+	//	}
+	//};
+
+	//void ProcessMessageQueue();
+	//void ProcessPacket(uint64_t sessionId, Packet* packet, ushort protocol, ushort type = 0);
+	//virtual bool OnRecvPacket(uint64_t sessionId, Packet* packet, ushort protocol) = 0;
+
+	//MemoryPoolTls<Message> messagePool_;
+	//LockFreeQueue<Message*> messageQueue_;
+
+	//constexpr static ushort NETWORK_PACKET_PROTOCOL = 0;
+
 
 	// ============================================================================
 	// Debugging
@@ -322,76 +270,4 @@ public:
 
 	/// 안전하지 않은 로그인 서버 더미용 함수
 	std::string GetSessionIp(uint64_t sessionId);
-
-
-	// ============================================================================
-	// MySQL
-	// ============================================================================
-protected:
-
-	void PostDbReadMessage(uint64_t sessionId, Packet* packet, unsigned short protocol)
-	{
-		Message* message = messagePool_.Alloc();
-		message->Initialize(sessionId, packet, protocol);
-
-		dbReadMessageCount_++;
-		packet->AddRef();
-		PostQueuedCompletionStatus(dbReadCompletionPort_, 0, (ULONG_PTR)message, nullptr);
-	}
-
-	MySQLTls mysql_;
-	RedisTls redis_;
-	std::atomic<int> dbReadMessageCount_ = 0;
-
-private:
-
-	/// TODO: 종료처리
-	static void DbReadThread(NetServer* server)
-	{
-		server->DbReadFunc();
-	}
-
-	void DbReadFunc()
-	{
-		DWORD numOfBytes;
-		Message* message;
-		OVERLAPPED* overlapped_;
-
-		while (1)
-		{
-			//session = nullptr;
-			//numOfBytes = 0;
-
-			// GQCS 호출 반환시 overlapped 구조체 무조건 세팅
-			BOOL ret = GetQueuedCompletionStatus(dbReadCompletionPort_, &numOfBytes, reinterpret_cast<PULONG_PTR>(&message), &overlapped_, INFINITE);
-
-			if (overlapped_ == nullptr && message == nullptr && numOfBytes == 0)
-			{
-				//LOG("NETWORK", ELOG::SYSTEM_LEVEL, "logic Thread Stop");
-				return;
-			}
-
-			if (!ret)
-			{
-				__debugbreak();
-			}
-
-			uint64_t sessionId = message->sessionId_;
-			Packet* packet = message->packet_;
-			ushort protocol = message->protocol_;
-
-			dbReadMessageCount_--;
-			OnRecvPacket(sessionId, packet, protocol);
-
-			if (packet != nullptr)
-			{
-				packet->Free();
-			}
-
-			messagePool_.Free(message);
-		}
-	}
-
-	HANDLE dbReadCompletionPort_;
-	std::thread dbReadThread_;
 };

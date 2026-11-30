@@ -42,16 +42,7 @@ private:
 	void OnAccept(uint64_t sessionId) override;
 	void OnRelease(uint64_t sessionId) override;
 	void OnRecv(uint64_t sessionId, Packet* packet) override;
-
-	// ===================================================================================== //
-	// Thraed
-	// ===================================================================================== //
-private:
-
-	static void MonitorThread(ChatServer* server);
-	void Monitoring();
-
-	std::thread monitorThread_;
+	void Monitoring() override;
 
 	// ===================================================================================== //
 	// Player
@@ -81,36 +72,15 @@ private:
 		IN_REMOVE_PLAYER = 2,
 	};
 
-	virtual bool OnRecvPacket(uint64_t sessionId, Packet* packet, ushort protocol)
-	{
-		switch (protocol)
-		{
-
-		case IN_CREATE_PLAYER:
-
-			messageCount_SS_CreatePlayer_++;
-			return IN_CreatePlayer(sessionId);
-			break;
-
-		case IN_REMOVE_PLAYER:
-
-			messageCount_SS_RemovePlayer_++;
-			return IN_RemovePlayer(sessionId);
-			break;
-
-		default:
-
-			__debugbreak();
-		}
-	}
+	//virtual bool OnRecvPacket(uint64_t sessionId, Packet* packet, ushort protocol);
 
 	void CreatePlayer(uint64_t sessionId);
 	void RemovePlayer(uint64_t sessionId);
 	bool IN_CreatePlayer(uint64_t sessionId);
 	bool IN_RemovePlayer(uint64_t sessionId);
 
-	std::atomic<int> messageCount_SS_CreatePlayer_ = 0;
-	std::atomic<int> messageCount_SS_RemovePlayer_ = 0;
+	std::atomic<int> tps_SS_CreatePlayer_ = 0;
+	std::atomic<int> tps_SS_RemovePlayer_ = 0;
 	std::atomic<int> dupLoginCountTotal_ = 0;
 
 	// ===================================================================================== //
@@ -118,7 +88,7 @@ private:
 	// ===================================================================================== //
 private:
 
-	bool CS_ReqEnterChatServer(uint64_t sessionId, int64_t playerId, Email& email, Nickname& nickname, SessionKey& sessionKey) override;
+	bool CS_ReqEnterServer(uint64_t sessionId, int64_t playerId, Email& email, Nickname& nickname, SessionKey& sessionKey) override;
 	bool CS_ReqSectorMove(uint64_t sessionId, int64_t playerId, ushort sectorX, ushort sectorY) override;
 	bool CS_ReqChat(uint64_t sessionId, int64_t playerId, Chat& chat) override;
 	bool CS_ReqHeartbeat(uint64_t sessionId) override;

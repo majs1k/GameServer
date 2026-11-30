@@ -12,10 +12,29 @@ bool LoginServer::CS_ReqLogin(uint64_t sessionId, int64_t userId, SessionKey& se
 
 	Email email;
 	Nickname nickname;
+
+	/// ip와 port를 보내주는건 이 더미만의 특징
 	IpAddress gameServerIpAddress = (IpAddress)u8"1.2.3.4";
-	unsigned short gameServerPort = 0;
-	IpAddress chatServerIpAddress;
-	unsigned short chatServerPort = 0;
+	unsigned short gameServerPort = 1234;
+
+	std::string chatServerIp;
+	std::string remoteIp = GetSessionIp(sessionId);
+
+	if (remoteIp == "127.0.0.1")
+	{
+		chatServerIp = u8"127.0.0.1";
+	}
+	else if (remoteIp == "10.0.1.2")
+	{
+		chatServerIp = u8"10.0.1.1";
+	}
+	else if (remoteIp == "10.0.2.2")
+	{
+		chatServerIp = u8"10.0.2.1";
+	}
+
+	IpAddress chatServerIpAddress = chatServerIp;
+	unsigned short chatServerPort = 12001;
 
 	/// userId로 테이블 조회
 	auto query = mysql_.ExecuteQuery(
@@ -31,9 +50,10 @@ bool LoginServer::CS_ReqLogin(uint64_t sessionId, int64_t userId, SessionKey& se
 		return true;
 	}
 
-	//bool success = redis_.Set("session:" + std::to_string(userId), "1", true, 60 * 60);
+	/// 세션 저장 EX 60초
+	bool success = redis_.Set("session:" + std::to_string(userId), "1", true, 60);
 
-	///// Key가 이미 존재해서 저장 x -> 중복 로그인
+	/// Key가 이미 존재해서 저장 x -> 중복 로그인
 	//if (!success)
 	//{
 	//	/// 접속 세션 삭제
@@ -47,7 +67,7 @@ bool LoginServer::CS_ReqLogin(uint64_t sessionId, int64_t userId, SessionKey& se
 	//	return true;
 	//}
 
-	/// 유효기간 60초
+	/// 토큰 저장 EX 60초
 	redis_.Set("token:" + std::to_string(userId), sessionKey.sessionKey_, false, 60);
 
 	/// email, nickname -> std::string -> utf-16 (복사 생성자)
@@ -57,25 +77,6 @@ bool LoginServer::CS_ReqLogin(uint64_t sessionId, int64_t userId, SessionKey& se
 	mysql_.Execute(
 		"UPDATE users SET last_login_at = CURRENT_TIMESTAMP WHERE user_id = " + std::to_string(userId)
 	);
-
-	std::string chatServerIp;
-	std::string remoteIp = GetSessionIp(sessionId);
-
-	if (remoteIp == "127.0.0.1")
-	{
-		chatServerIp = u8"127.0.0.1";
-	}
-	else if (remoteIp == "10.0.1.1")
-	{
-		chatServerIp = u8"10.0.1.2";
-	}
-	else if (remoteIp == "10.0.2.1")
-	{
-		chatServerIp = u8"10.0.2.2";
-	}
-
-	chatServerIpAddress = chatServerIp;
-	chatServerPort = 12001;
 
 	/// lvalue가 와야함
 	/// 로그인 응답

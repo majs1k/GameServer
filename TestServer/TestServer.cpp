@@ -132,10 +132,10 @@ void TestServer::monitorThread(TestServer* server)
 
 void TestServer::Monitoring()
 {
-	int acceptCount = acceptCount_.exchange(0);
+	int tps_accept = tps_accept_.exchange(0);
 
-	int recvMessageCount = recvMessageCount_.exchange(0);
-	int sendMessageCount = sendMessageCount_.exchange(0);
+	int tps_recv = tps_recv_.exchange(0);
+	int tps_send = tps_send_.exchange(0);
 
 
 	printf("=========================\n");
@@ -143,13 +143,13 @@ void TestServer::Monitoring()
 
 	printf("Session	   : %d\n", sessionCount_);
 
-	printf("Accept     : %d\n", acceptCountTotal_.load());
-	printf("Discon     : %d\n", disconnectCountTotal_.load());
+	printf("Accept     : %d\n", count_accept_.load());
+	printf("Discon     : %d\n", count_disconnect.load());
 
-	printf("Accept TPS : %d\n", acceptCount);
+	printf("Accept TPS : %d\n", tps_accept);
 	printf("MessageQ   : %d\n", messageQueue_.Size());
-	printf("Recv   TPS : %d\n", recvMessageCount);
-	printf("Send   TPS : %d\n\n", sendMessageCount);
+	printf("Recv   TPS : %d\n", tps_recv);
+	printf("Send   TPS : %d\n\n", tps_send);
 
 	printf("Packet  Pool : %d\n", packetPool_.Capacity());
 	printf("Message Pool : %d\n", messagePool_.Capacity());

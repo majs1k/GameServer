@@ -1,12 +1,12 @@
 #include "RpcStub.h"
 
 
-bool RpcStub::CS_ReqEnterChatServer(uint64_t sessionId, int64_t playerId, Email& email, Nickname& nickname, SessionKey& sessionKey)
+bool RpcStub::CS_ReqEnterServer(uint64_t sessionId, int64_t playerId, Email& email, Nickname& nickname, SessionKey& sessionKey)
 {
     return true;
 }
 
-bool RpcStub::SC_ResEnterChatServer(uint64_t sessionId, byte status, int64_t playerId)
+bool RpcStub::SC_ResEnterServer(uint64_t sessionId, byte status, int64_t playerId)
 {
     return true;
 }

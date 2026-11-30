@@ -7,11 +7,21 @@ int main()
 {
 	ConfigLoader::Instance().Load(CONFIG_FILENAME);
 
-	MySQL mysql;
-
-	mysql.Connect(config.dbHost, config.dbUser, config.dbPassword, config.dbSchema);
+	MySQLTls mysql;
 
 	std::string query;
+
+	mysql.Execute(
+		"CREATE TABLE IF NOT EXISTS users ("
+		"user_id BIGINT PRIMARY KEY,"
+		"email VARCHAR(100) NOT NULL UNIQUE,"
+		"nickname VARCHAR(100) NOT NULL UNIQUE,"
+		"created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,"
+		"updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP "
+		"ON UPDATE CURRENT_TIMESTAMP,"
+		"last_login_at TIMESTAMP"
+		")"
+	);
 
 	query =
 		"INSERT INTO users (user_id, email, nickname) VALUES ";
@@ -29,4 +39,6 @@ int main()
 	}
 
 	mysql.Execute(query);
+
+	printf("complete!");
 }

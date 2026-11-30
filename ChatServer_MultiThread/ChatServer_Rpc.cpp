@@ -4,7 +4,7 @@
 #include "Utils/Logger.h"
 
 
-bool ChatServer_Multi::CS_ReqEnterChatServer(uint64_t sessionId, int64_t playerId, Email& email, Nickname& nickname, SessionKey& sessionKey)
+bool ChatServer_Multi::CS_ReqEnterServer(uint64_t sessionId, int64_t playerId, Email& email, Nickname& nickname, SessionKey& sessionKey)
 {
 	Player* player;
 
@@ -19,45 +19,40 @@ bool ChatServer_Multi::CS_ReqEnterChatServer(uint64_t sessionId, int64_t playerI
 		player = it->second;
 	}
 
+	std::lock_guard<std::recursive_mutex> lock(mapLock_[player->mapId_]);
+
+
 	// 이미 로그인 완료 시 실패 패킷만 보냄
 	if (player->isLogin_)
 	{
-		g_RpcProxy.SC_ResEnterChatServer(sessionId, ELOGIN::FAIL, playerId);
+		proxy_.SC_ResEnterServer(sessionId, ELOGIN::FAIL, playerId);
 		return true;
 	}
 
-	std::unordered_map<int64_t, Player*>::iterator it2;
-	std::unordered_map<int64_t, Player*>::iterator it3;
+	Player* alreadyLoginedPlayer = nullptr;
 
-	/// TODO: 수정? 여러 스레드에서 playerMap 접근시 이터레이터 개판될텐데??
 	{
 		std::lock_guard<std::mutex> lock(playerMapLock_);
 
-		it2 = playerMap_.find(playerId);
+		auto it = playerMap_.find(playerId);
 
-		it3 = playerMap_.end();
-	}
-
-
-	// 중복 접속 시 기존 접속만 종료
-	// 어택 x 더미를 로컬에서 같이 테스트시 발생 불가 (RST 유실 발생 안함)
-	if (it2 != it3)
-	{
-		Player* alreadyLoginedPlayer = it2->second;
-
+		// 중복 접속 시 기존 접속만 종료
+		// 어택 x 더미를 로컬에서 같이 테스트시 발생 불가 (RST 유실 발생 안함)
+		if (it != playerMap_.end())
 		{
-			std::lock_guard<std::mutex> lock(playerMapLock_);
+			alreadyLoginedPlayer = it->second;
 
 			// 반드시 여기서 삭제
 			playerMap_.erase({ alreadyLoginedPlayer->playerId_ });
-		}
 
+		}
+	}
+
+	if (alreadyLoginedPlayer != nullptr)
+	{
 		if (alreadyLoginedPlayer->isInitSector_)
 		{
-			int mapX = SectorToMapX(alreadyLoginedPlayer->sectorX_);
-			int mapY = SectorToMapY(alreadyLoginedPlayer->sectorY_);
-
-			worldMap_[mapY][mapX].remove(alreadyLoginedPlayer);
+			worldMap_[alreadyLoginedPlayer->sectorY_][alreadyLoginedPlayer->sectorX_].remove(alreadyLoginedPlayer);
 		}
 
 		dupLoginCountTotal_++;
@@ -78,7 +73,7 @@ bool ChatServer_Multi::CS_ReqEnterChatServer(uint64_t sessionId, int64_t playerI
 	// 로그인 성공 시 플레이어로 카운트
 	playerCount_++;
 
-	g_RpcProxy.SC_ResEnterChatServer(sessionId, ELOGIN::SUCCESS, playerId);
+	proxy_.SC_ResEnterServer(sessionId, ELOGIN::SUCCESS, playerId);
 	return true;
 }
 
@@ -97,58 +92,72 @@ bool ChatServer_Multi::CS_ReqSectorMove(uint64_t sessionId, int64_t playerId, us
 		player = it->second;
 	}
 
-	if (!player->isLogin_)
-		return false;
+	int targetMapId;
 
-	if (playerId != player->playerId_)
 	{
-		//__debugbreak();
-		//LOG("CHATSERVER", ELOG::ERROR_LEVEL, "req_sectormove id error / id=%d", playerId);
-		return false;
+		std::lock_guard<std::recursive_mutex> lock(mapLock_[player->mapId_]);
+
+
+		if (!player->isLogin_)
+			return false;
+
+		if (playerId != player->playerId_)
+		{
+			//__debugbreak();
+			//LOG("CHATSERVER", ELOG::ERROR_LEVEL, "req_sectormove id error / id=%d", playerId);
+			return false;
+		}
+
+		if (sectorX < 0 || sectorX >= SECTOR_WIDTH || sectorY < 0 || sectorY >= SECTOR_HEIGHT)
+		{
+			//LOG("CHATSERVER", ELOG::ERROR_LEVEL, "not valid sector / id=%d / sectorX=%d / secotrY=%d", player->playerId_, sectorX, sectorY);
+			return false;
+		}
+
+		targetMapId = SectorToMapId(sectorX, sectorY);
+
+		if (player->isInitSector_)
+		{
+			/// 섹터 제거
+			worldMap_[player->sectorY_][player->sectorX_].remove(player);
+		}
+		else
+		{
+			player->isInitSector_ = true;
+		}
+
+		if (targetMapId == player->mapId_)
+		{
+			player->sectorX_ = sectorX;
+			player->sectorY_ = sectorY;
+
+			/// 섹터 삽입
+			worldMap_[player->sectorY_][player->sectorX_].push_back(player);
+
+			proxy_.SC_ResSectorMove(sessionId, player->playerId_, player->sectorX_, player->sectorY_);
+			return true;
+		}
 	}
+	
+	//Message* message = messagePool_.Alloc();
+	//CreatePkt_SS_ReqSectorMove(message, sessionId, playerId, sectorX, sectorY);
+	
+	//messageQueue_[mapId].Enqueue(message);
 
-	if (sectorX < 0 || sectorX >= SECTOR_WIDTH || sectorY < 0 || sectorY >= SECTOR_HEIGHT)
-	{
-		//LOG("CHATSERVER", ELOG::ERROR_LEVEL, "not valid sector / id=%d / sectorX=%d / secotrY=%d", player->playerId_, sectorX, sectorY);
-		return false;
-	}
+	std::lock_guard<std::recursive_mutex> lock(mapLock_[targetMapId]);
 
-	int mapId = SectorToMapId(sectorX, sectorY);
+	player->sectorX_ = sectorX;
+	player->sectorY_ = sectorY;
+	player->mapId_ = targetMapId;
 
-	if (player->isInitSector_)
-	{
-		int oldMapX = SectorToMapX(player->sectorX_);
-		int oldMapY = SectorToMapY(player->sectorY_);
+	/// 섹터 삽입
+	worldMap_[player->sectorY_][player->sectorX_].push_back(player);
 
-		worldMap_[oldMapY][oldMapX].remove(player);
-	}
-	else
-	{
-		player->isInitSector_ = true;
-	}
-
-	if (mapId == tls_MapId_)
-	{
-		player->sectorX_ = sectorX;
-		player->sectorY_ = sectorY;
-
-		worldMap_[SectorToMapY(player->sectorY_)][SectorToMapX(player->sectorX_)].push_back(player);
-
-		g_RpcProxy.SC_ResSectorMove(sessionId, player->playerId_, player->sectorX_, player->sectorY_);
-		return true;
-	}
-	else
-	{
-		//playerMap_.erase(player->playerId_);
-
-		Message* message = messagePool_.Alloc();
-		CreatePkt_SS_ReqSectorMove(message, sessionId, playerId, sectorX, sectorY);
-
-		messageQueue_[mapId].Enqueue(message);
-		return true;
-	}
+	proxy_.SC_ResSectorMove(sessionId, player->playerId_, player->sectorX_, player->sectorY_);
+	return true;
 }
 
+/// 다른 맵으로는 전달 안함.
 bool ChatServer_Multi::CS_ReqChat(uint64_t sessionId, int64_t playerId, Chat& chat)
 {
 	Player* player;
@@ -163,6 +172,9 @@ bool ChatServer_Multi::CS_ReqChat(uint64_t sessionId, int64_t playerId, Chat& ch
 
 		player = it->second;
 	}
+
+	std::lock_guard<std::recursive_mutex> lock(mapLock_[player->mapId_]);
+
 
 	if (!player->isLogin_)
 		return false;
@@ -192,53 +204,29 @@ bool ChatServer_Multi::CS_ReqChat(uint64_t sessionId, int64_t playerId, Chat& ch
 			if (sectorNX < 0 || sectorNX >= SECTOR_WIDTH || sectorNY < 0 || sectorNY >= SECTOR_HEIGHT)
 				continue;
 
-			int mapId = SectorToMapId(sectorNX, sectorNY);
+			int targetMapId = SectorToMapId(sectorNX, sectorNY);
 
-			if (mapId == tls_MapId_)
+			if (targetMapId == player->mapId_)
 			{
-				for (auto& target : worldMap_[SectorToMapY(sectorNY)][SectorToMapX(sectorNX)])
+				for (auto& target : worldMap_[sectorNY][sectorNX])
 				{
-					if (target->isLogin_)
+					//if (target->isLogin_)
 					{
-						//g_RpcProxy.ResMessage(target->sessionId_, player->playerId_, player->email_, player->nickname_, chat);
+						//proxy_.ResMessage(target->sessionId_, player->playerId_, player->email_, player->nickname_, chat);
 						sessionIds.push_back(target->sessionId_);
 					}
 				}
-			}
-			else
-			{
-				/// 다른 맵(스레드)로 메세지 전달
-				Message* message = messagePool_.Alloc();
-				CreatePkt_SS_ReqChat(message, sessionId, player->playerId_, player->email_, player->nickname_, chat, sectorNX, sectorNY);
-
-				messageQueue_[mapId].Enqueue(message);
 			}
 		}
 	}
 
 	/// packet 재활용
-	g_RpcProxy.SC_ResChat(sessionIds, player->playerId_, player->email_, player->nickname_, chat);
-
+	proxy_.SC_ResChat(sessionIds, player->playerId_, player->email_, player->nickname_, chat);
 	return true;
 }
 
 bool ChatServer_Multi::CS_ReqHeartbeat(uint64_t sessionId)
 {
-	Player* player;
-
-	{
-		std::lock_guard<std::mutex> lock(sessionIdToPlayerLock_);
-
-		auto it = sessionIdToPlayer_.find(sessionId);
-
-		if (it == sessionIdToPlayer_.end())
-			return false;
-
-		player = it->second;
-	}
-
-	if (!player->isLogin_)
-		return false;
-
+	// 세션에서 타임아웃 체크하므로 아무것도 할거 없음
 	return true;
 }

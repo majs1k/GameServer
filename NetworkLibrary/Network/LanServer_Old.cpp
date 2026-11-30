@@ -25,7 +25,7 @@ bool LanServer::SendPacket(uint64_t sessionId, Packet* packet)
 
 	delete packet;
 
-	InterlockedIncrement(&sendMessageCount_);
+	InterlockedIncrement(&tps_send_);
 
 	SendPost(session);
 
@@ -52,7 +52,7 @@ unsigned int __stdcall LanServer::AcceptThread(void* param)
 			continue;
 		}
 
-		InterlockedIncrement(&server->acceptCount_);
+		InterlockedIncrement(&server->tps_accept_);
 
 		CHAR str[16];
 		InetNtopA(AF_INET, &clientAddr.sin_addr, str, 16);
@@ -77,9 +77,7 @@ unsigned int __stdcall LanServer::AcceptThread(void* param)
 
 		server->sessionMapLock_.unlock();
 
-		InterlockedIncrement(&(server->sessionCount_));
-
-		LOG_INFO(L"[NETWORK] session create ip=%S port=%d count=%d", ip.c_str(), port, server->sessionCount_);
+		server->sessionCount_++;
 
 		CreateIoCompletionPort((HANDLE)clientSock, server->hIOCP_, (ULONG_PTR)session, 0);
 
@@ -135,7 +133,7 @@ void LanServer::CompleteRecv(Session* session, int numOfBytes)
 		// 메세지 사이즈만큼만 무브
 		packet->MoveWritePos(messageSize);
 
-		InterlockedIncrement(&recvMessageCount_);
+		InterlockedIncrement(&tps_recv_);
 
 		OnRecv(session->sessionId_, packet);
 	}

@@ -5,8 +5,34 @@
 #include "Utils/Profiler.h"
 
 
-bool ChatServer::CS_ReqEnterChatServer(uint64_t sessionId, int64_t playerId, Email& email, Nickname& nickname, SessionKey& sessionKey)
+bool ChatServer::CS_ReqEnterServer(uint64_t sessionId, int64_t playerId, Email& email, Nickname& nickname, SessionKey& sessionKey)
 {
+	//{
+	//	std::lock_guard<std::recursive_mutex> lock(dbReadLock_);
+
+	//	std::string token;
+
+	//	bool ret = redis_.Get("token:" + std::to_string(playerId), token);
+
+	//	if (ret == false)
+	//	{
+	//		__debugbreak();
+	//	}
+
+	//	/// token에 널문자가 없기 때문에 문자열이 아닌 메모리 자체를 비교해야함
+	//	if (memcmp(sessionKey.sessionKey_, token.c_str(), sizeof(SessionKey)) != 0)
+	//	{
+	//		__debugbreak();
+
+	//		Disconnect(sessionId);
+	//	}
+
+	//	redis_.Del("token:" + std::to_string(playerId));
+	//}
+
+	std::lock_guard<std::recursive_mutex> lock(logicLock_);
+
+
 	auto it = sessionIdToPlayer_.find(sessionId);
 
 	if (it == sessionIdToPlayer_.end())
@@ -17,7 +43,7 @@ bool ChatServer::CS_ReqEnterChatServer(uint64_t sessionId, int64_t playerId, Ema
 	// 이미 로그인 완료 시 실패 패킷만 보냄
 	if (player->isLogin_)
 	{
-		proxy_.SC_ResEnterChatServer(sessionId, ELOGIN::FAIL, playerId);
+		proxy_.SC_ResEnterServer(sessionId, ELOGIN::FAIL, playerId);
 		return true;
 	}
 
@@ -42,32 +68,20 @@ bool ChatServer::CS_ReqEnterChatServer(uint64_t sessionId, int64_t playerId, Ema
 		LOG("CHATSERVER", ELOG::SYSTEM_LEVEL, "duplicate login / id=%d", playerId);
 	}
 
-	/// TODO: + 세션 키 인증
-	//std::string token;
-
-	//redis_.Get("token:" + std::to_string(playerId), token);
-
-	//if (token == sessionKey.sessionKey_)
-	//{
-	//	__debugbreak();
-
-	//	Disconnect(sessionId);
-	//}
-
-	//redis_.Del("token:" + std::to_string(playerId));
-
-
 	player->Initialize(playerId, email, nickname);
 	playerMap_.insert({ playerId, player });
 	// 로그인 성공 시 플레이어로 카운트
 	playerCount_++;
 
-	proxy_.SC_ResEnterChatServer(sessionId, ELOGIN::SUCCESS, playerId);
+	proxy_.SC_ResEnterServer(sessionId, ELOGIN::SUCCESS, playerId);
 	return true;
 }
 
 bool ChatServer::CS_ReqSectorMove(uint64_t sessionId, int64_t playerId, ushort sectorX, ushort sectorY)
 {
+	std::lock_guard<std::recursive_mutex> lock(logicLock_);
+
+
 	auto it = sessionIdToPlayer_.find(sessionId);
 
 	if (it == sessionIdToPlayer_.end())
@@ -118,6 +132,9 @@ bool ChatServer::CS_ReqSectorMove(uint64_t sessionId, int64_t playerId, ushort s
 
 bool ChatServer::CS_ReqChat(uint64_t sessionId, int64_t playerId, Chat& chat)
 {
+	std::lock_guard<std::recursive_mutex> lock(logicLock_);
+
+
 	auto it = sessionIdToPlayer_.find(sessionId);
 
 	if (it == sessionIdToPlayer_.end())
@@ -156,7 +173,7 @@ bool ChatServer::CS_ReqChat(uint64_t sessionId, int64_t playerId, Chat& chat)
 
 			for (auto& target : sector_[sectorNY][sectorNX])
 			{
-				if (target->isLogin_)
+				//if (target->isLogin_)
 				{
 					//proxy_.ResMessage(target->sessionId_, player->playerId_, player->email_, player->nickname_, chat);
 					sessionIds.push_back(target->sessionId_);
@@ -180,15 +197,6 @@ bool ChatServer::CS_ReqChat(uint64_t sessionId, int64_t playerId, Chat& chat)
 
 bool ChatServer::CS_ReqHeartbeat(uint64_t sessionId)
 {
-	auto it = sessionIdToPlayer_.find(sessionId);
-
-	if (it == sessionIdToPlayer_.end())
-		return false;
-
-	Player* player = it->second;
-
-	if (!player->isLogin_)
-		return false;
-
+	// 세션에서 타임아웃 체크하므로 아무것도 할거 없음
 	return true;
 }

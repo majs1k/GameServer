@@ -1,0 +1,7 @@
+{
+	"InstallScripts" : 
+	[
+		"C:/Study/hiredis/cmake_install.cmake"
+	],
+	"Parallel" : false
+}

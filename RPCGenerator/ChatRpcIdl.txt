@@ -1,7 +1,7 @@
 
-CS_ReqEnterChatServer(int64_t playerId, Email& email, Nickname& nickname, SessionKey& sessionKey)		1
+CS_ReqEnterServer(int64_t playerId, Email& email, Nickname& nickname, SessionKey& sessionKey)		1
 	
-SC_ResEnterChatServer(byte status, int64_t playerId)														2
+SC_ResEnterServer(byte status, int64_t playerId)														2
 
 CS_ReqSectorMove(int64_t playerId, ushort sectorX, ushort sectorY)											3
 

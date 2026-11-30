@@ -20,16 +20,7 @@ private:
 	void OnAccept(uint64_t sessionId) override;
 	void OnRelease(uint64_t sessionId) override;
 	void OnRecv(uint64_t sessionId, Packet* packet) override;
-
-	// ===================================================================================== //
-	// Thraed
-	// ===================================================================================== //
-private:
-
-	static void MonitorThread(LoginServer* server);
-	void Monitoring();
-
-	std::thread monitorThread_;
+	void Monitoring() override;
 
 	// ===================================================================================== //
 	// Protocol

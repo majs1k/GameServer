@@ -97,9 +97,9 @@ protected:
 @"
     virtual bool {0}(uint64_t sessionId{1});";
 
-        public static string stubHeaderMessageCount =
+        public static string stubHeaderTps =
 @"
-    std::atomic<int> messageCount_{0}_{{0}};";
+    std::atomic<int> tps_{0}_{{0}};";
 
         public static string stubCppHeader =
 @"#include ""RpcStub.h""
@@ -152,7 +152,7 @@ bool RpcDispatcher::DispatchPacket(uint64_t sessionId, Packet* packet, unsigned 
 @"
     case {0}:
     {{
-        stub_->messageCount_{3}_++;
+        stub_->tps_{3}_++;
 
 {1}
         *packet{2};

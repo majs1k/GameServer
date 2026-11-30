@@ -117,7 +117,7 @@
       <PreprocessorDefinitions>NDEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp17</LanguageStandard>
-      <AdditionalIncludeDirectories>C:\Users\admin.BOOK-4Q6MBPPGPV\source\repos\GameServer\NetworkLibrary;C:\Study\mysql-connector-c++-9.7.0-winx64\include\jdbc;C:\Study\hiredis-master;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)NetworkLibrary;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <Optimization>Disabled</Optimization>
       <InlineFunctionExpansion>Disabled</InlineFunctionExpansion>
     </ClCompile>
@@ -136,8 +136,8 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="CommonProtocol.cpp" />
-    <ClCompile Include="LoginServerMain.cpp" />
     <ClCompile Include="LoginServer.cpp" />
+    <ClCompile Include="LoginServerMain.cpp" />
     <ClCompile Include="LoginServer_Rpc.cpp" />
     <ClCompile Include="RpcModule.cpp" />
   </ItemGroup>

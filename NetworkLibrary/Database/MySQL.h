@@ -13,13 +13,21 @@
 #include <memory>
 #include <string>
 
-#include <mysql_driver.h>
-#include <mysql_connection.h>
-#include <cppconn/connection.h>
-#include <cppconn/statement.h>
-#include <cppconn/prepared_statement.h>
-#include <cppconn/resultset.h>
-#include <cppconn/exception.h>
+//#include "mysql_driver.h"
+//#include "mysql_connection.h"
+//#include "cppconn/connection.h"
+//#include "cppconn/statement.h"
+//#include "cppconn/prepared_statement.h"
+//#include "cppconn/resultset.h"
+//#include "cppconn/exception.h"
+
+#include "../../mysql-connector-c++-9.7.0-winx64/include/jdbc/mysql_driver.h"
+#include "../../mysql-connector-c++-9.7.0-winx64/include/jdbc/mysql_connection.h"
+#include "../../mysql-connector-c++-9.7.0-winx64/include/jdbc/cppconn/connection.h"
+#include "../../mysql-connector-c++-9.7.0-winx64/include/jdbc/cppconn/statement.h"
+#include "../../mysql-connector-c++-9.7.0-winx64/include/jdbc/cppconn/prepared_statement.h"
+#include "../../mysql-connector-c++-9.7.0-winx64/include/jdbc/cppconn/resultset.h"
+#include "../../mysql-connector-c++-9.7.0-winx64/include/jdbc/cppconn/exception.h"
 
 #include "../Utils/ConfigLoader.h"
 
@@ -51,7 +59,7 @@ public:
 	MySQL(const MySQL&) = delete;
 	MySQL& operator=(const MySQL&) = delete;
 
-	/// TODO: 재연결 구현
+	/// TODO: 재연결
 	void Connect(const std::string& host, const std::string& user, const std::string& password, const std::string& schema)
 	{
 		try

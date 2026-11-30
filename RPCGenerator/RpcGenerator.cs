@@ -119,7 +119,7 @@ class RpcGenerator
                     funcParam);
 
                 stubHeaderMessageCount += string.Format(
-                    RpcFormat.stubHeaderMessageCount,
+                    RpcFormat.stubHeaderTps,
                     parsed.Name);
 
                 stubCppFunc += string.Format(

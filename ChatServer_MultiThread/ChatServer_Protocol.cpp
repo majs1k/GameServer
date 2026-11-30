@@ -4,10 +4,17 @@
 
 void ChatServer_Multi::CreatePlayer(uint64_t sessionId)
 {
-	Message* message = messagePool_.Alloc();
-	message->Initialize(sessionId, nullptr, IN_CREATE_PLAYER);
+	//Message* message = messagePool_.Alloc();
+	//message->Initialize(sessionId, nullptr, IN_CREATE_PLAYER);
 
-	messageQueue_[INITIAL_MAP_ID].Enqueue(message);
+	//messageQueue_[INITIAL_MAP_ID].Enqueue(message);
+
+
+	std::lock_guard<std::recursive_mutex> lock(mapLock_[INITIAL_MAP_ID]);
+
+	tps_logic_++;
+	tps_SS_CreatePlayer_++;
+	IN_CreatePlayer(sessionId);
 }
 
 void ChatServer_Multi::RemovePlayer(uint64_t sessionId)
@@ -20,17 +27,21 @@ void ChatServer_Multi::RemovePlayer(uint64_t sessionId)
 		auto it = sessionIdToPlayer_.find(sessionId);
 
 		if (it == sessionIdToPlayer_.end())
-		{
 			return;
-		}
 
 		player = it->second;
 	}
 
-	Message* message = messagePool_.Alloc();
-	message->Initialize(sessionId, nullptr, IN_REMOVE_PLAYER);
+	//Message* message = messagePool_.Alloc();
+	//message->Initialize(sessionId, nullptr, IN_REMOVE_PLAYER);
 
-	messageQueue_[player->mapId_].Enqueue(message);
+	//messageQueue_[player->mapId_].Enqueue(message);
+
+	std::lock_guard<std::recursive_mutex> lock(mapLock_[player->mapId_]);
+
+	tps_logic_++;
+	tps_SS_RemovePlayer_++;
+	IN_RemovePlayer(sessionId);
 }
 
 bool ChatServer_Multi::IN_CreatePlayer(uint64_t sessionId)
@@ -77,10 +88,7 @@ bool ChatServer_Multi::IN_RemovePlayer(uint64_t sessionId)
 
 		if (player->isInitSector_)
 		{
-			int mapX = SectorToMapX(player->sectorX_);
-			int mapY = SectorToMapY(player->sectorY_);
-
-			worldMap_[mapY][mapX].remove(player);
+			worldMap_[player->sectorY_][player->sectorX_].remove(player);
 		}
 	}
 
@@ -90,94 +98,27 @@ bool ChatServer_Multi::IN_RemovePlayer(uint64_t sessionId)
 	return true;
 }
 
-void ChatServer_Multi::CreatePkt_SS_ReqSectorMove(Message* message, uint64_t sessionId, int64_t playerId, unsigned short sectorX, unsigned short sectorY)
-{
-	Packet* packet = packetPool_.Alloc();
-	packet->Initialize();
-
-	Pkt_SectorMove* buffer = reinterpret_cast<Pkt_SectorMove*>(packet->GetBodyPtr());
-
-	buffer->playerId_ = playerId;
-	buffer->sectorX_ = sectorX;
-	buffer->sectorY_ = sectorY;
-
-	message->Initialize(sessionId, packet, IN_SECTOR_MOVE);
-}
-
-void ChatServer_Multi::CreatePkt_SS_ReqChat(Message* message, uint64_t sessionId, int64_t playerId,
-	Email email, Nickname nickname, Chat& chat, unsigned short sectorX, unsigned short sectorY)
-{
-	Packet* packet = packetPool_.Alloc();
-	packet->Initialize();
-
-	Pkt_Chat* buffer = reinterpret_cast<Pkt_Chat*>(packet->GetBodyPtr());
-
-	buffer->playerId_ = playerId;
-	buffer->email_ = email;
-	buffer->nickname_ = nickname;
-	// chat 배열 전체 복사
-	buffer->chat_ = chat;
-	buffer->sectorX_ = sectorX;
-	buffer->sectorY_ = sectorY;
-
-	message->Initialize(sessionId, packet, IN_CHAT);
-}
-
-bool ChatServer_Multi::IN_ReqSectorMove(uint64_t sessionId, Packet* packet)
-{
-	Pkt_SectorMove* pkt = reinterpret_cast<Pkt_SectorMove*>(packet->GetBodyPtr());
-
-	int64_t playerId = pkt->playerId_;
-	ushort sectorX = pkt->sectorX_;
-	ushort sectorY = pkt->sectorY_;
-	Player* player;
-
-	{
-		std::lock_guard<std::mutex> lock(sessionIdToPlayerLock_);
-
-		auto it = sessionIdToPlayer_.find(sessionId);
-
-		if (it == sessionIdToPlayer_.end())
-		{
-			return false;
-		}
-
-		player = it->second;
-
-		player->mapId_ = tls_MapId_;
-	}
-
-	//playerMap_[sessionId] = player;
-
-	if (sectorX < 0 || sectorX >= 50 || sectorY < 0 || sectorY >= 50)
-		__debugbreak();
-
-	player->sectorX_ = sectorX;
-	player->sectorY_ = sectorY;
-
-	worldMap_[SectorToMapY(player->sectorY_)][SectorToMapX(player->sectorX_)].push_back(player);
-
-	g_RpcProxy.SC_ResSectorMove(sessionId, player->playerId_, player->sectorX_, player->sectorY_);
-	return true;
-}
-
-bool ChatServer_Multi::IN_ReqChat(uint64_t sessionId, Packet* packet)
-{
-	Pkt_Chat* pkt = reinterpret_cast<Pkt_Chat*>(packet->GetBodyPtr());
-
-	int64_t playerId = pkt->playerId_;
-	std::vector<uint64_t> sessionIds;
-
-	for (auto& target : worldMap_[SectorToMapY(pkt->sectorY_)][SectorToMapX(pkt->sectorX_)])
-	{
-		if (target->isLogin_)
-		{
-			//g_RpcProxy.ResMessage(target->sessionId_, player->playerId_, player->email_, player->nickname_, chat);
-			sessionIds.push_back(target->sessionId_);
-		}
-	}
-
-	/// packet 재활용
-	g_RpcProxy.SC_ResChat(sessionIds, pkt->playerId_, pkt->email_, pkt->nickname_, pkt->chat_);
-	return true;
-}
+//void ChatServer_Multi::CreatePkt_SS_ReqSectorMove(Message* message, uint64_t sessionId, int64_t playerId, unsigned short sectorX, unsigned short sectorY)
+//{
+//	Packet* packet = packetPool_.Alloc();
+//	packet->Initialize();
+//
+//	Pkt_SectorMove* buffer = reinterpret_cast<Pkt_SectorMove*>(packet->GetBodyPtr());
+//
+//	buffer->playerId_ = playerId;
+//	buffer->sectorX_ = sectorX;
+//	buffer->sectorY_ = sectorY;
+//
+//	message->Initialize(sessionId, packet, IN_SECTOR_MOVE);
+//}
+//
+//bool ChatServer_Multi::IN_ReqSectorMove(uint64_t sessionId, Packet* packet)
+//{
+//	Pkt_SectorMove* pkt = reinterpret_cast<Pkt_SectorMove*>(packet->GetBodyPtr());
+//
+//	int64_t playerId = pkt->playerId_;
+//	ushort sectorX = pkt->sectorX_;
+//	ushort sectorY = pkt->sectorY_;
+//	Player* player;
+//
+//}

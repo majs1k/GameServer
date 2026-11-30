@@ -24,23 +24,10 @@ ChatServer_Multi::ChatServer_Multi()
 {
 	proxy_.owner_ = this;
 	dispatcher_.stub_ = this;
-
-	for (int i = 0; i < MAP_COUNT; i++)
-	{
-		logicThread_[i] = std::thread(LogicThread, this, i);
-	}
-
-	monitorThread_ = std::thread(MonitorThread, this);
 }
 
 ChatServer_Multi::~ChatServer_Multi()
 {
-	for (int i = 0; i < MAP_COUNT; i++)
-	{
-		logicThread_[i].join();
-	}
-
-	monitorThread_.join();
 }
 
 bool ChatServer_Multi::OnConnectionRequest(const std::string& ip, int port)
@@ -83,68 +70,46 @@ void ChatServer_Multi::OnRecv(uint64_t sessionId, Packet* packet)
 	//messageQueue_[player->mapId_].Enqueue(message);
 }
 
-void ChatServer_Multi::LogicThread(ChatServer_Multi* server, int mapId)
-{
-	tls_MapId_ = mapId;
-
-	while (!server->shutdown_)
-	{
-		server->ProcessMessageQueue();
-	}
-}
-
-void ChatServer_Multi::MonitorThread(ChatServer_Multi* server)
-{
-	while (!server->shutdown_)
-	{
-		server->Monitoring();
-
-		Sleep(1'000);
-	}
-}
-
 void ChatServer_Multi::Monitoring()
 {
-	int acceptCount = acceptCount_.exchange(0);
-	int procMessgaeCount = procMessageCount_.exchange(0);
-	int recvMessageCount = recvMessageCount_.exchange(0);
-	int sendMessageCount = sendMessageCount_.exchange(0);
+	int tps_accept = tps_accept_.exchange(0);
+	int tps_logic = tps_logic_.exchange(0);
+	int tps_recv = tps_recv_.exchange(0);
+	int tps_send = tps_send_.exchange(0);
 
-	int messageCount_SS_CreatePlayer = messageCount_SS_CreatePlayer_.exchange(0);
-	int messageCount_SS_RemovePlayer = messageCount_SS_RemovePlayer_.exchange(0);
-	int messageCount_NETWORK_PACKET = messageCount_CS_NETWORK_PACKET_.exchange(0);
-	int messageCount_CS_ReqConnectChatServer = messageCount_CS_ReqEnterChatServer_.exchange(0);
-	int messageCount_CS_ReqSectorMove = messageCount_CS_ReqSectorMove_.exchange(0);
-	int messageCount_CS_ReqChat = messageCount_CS_ReqChat_.exchange(0);
+	int tps_SS_CreatePlayer = tps_SS_CreatePlayer_.exchange(0);
+	int tps_SS_RemovePlayer = tps_SS_RemovePlayer_.exchange(0);
+	int tps_CS_ReqEnterServer = tps_CS_ReqEnterServer_.exchange(0);
+	int tps_CS_ReqSectorMove = tps_CS_ReqSectorMove_.exchange(0);
+	int tps_CS_ReqChat = tps_CS_ReqChat_.exchange(0);
 
-	printf("=========================\n");
-	printf("CHAT SERVER\n");
-	printf("=========================\n\n");
+	printf("-------------------------\n");
+	printf("        CHAT SERVER\n");
+	printf("-------------------------\n");
 
-	printf("Session	   : %d\n", sessionCount_);
-	printf("Player	   : %d\n\n", playerCount_);
+	printf("%14s : %8d\n", "Session", sessionCount_.load());
+	printf("%14s : %8d\n\n", "Player", playerCount_);
 
-	printf("Accept     : %d\n", acceptCountTotal_.load());
-	printf("Discon     : %d\n", disconnectCountTotal_.load());
-	printf("DupLogin   : %d\n", dupLoginCountTotal_.load());
-	printf("Timeout    : %d\n", timeoutCountTotal_.load());
-	printf("Accept TPS : %d\n", acceptCount);
-	//printf("MessageQ   : %d\n", messageQueue_.Size());
-	printf("SendWork   : %d\n\n", sendWorkCount_.load());
+	printf("%14s : %8d\n", "Accept", count_accept_.load());
+	printf("%14s : %8d\n", "Discon", count_disconnect_.load());
+	printf("%14s : %8d\n", "DupLogin", dupLoginCountTotal_.load());
+	printf("%14s : %8d\n", "Timeout", count_timeout_.load());
+	//printf("%14s : %8d\n", "MessageQ", messageQueue_.Size());
+	printf("%14s : %8d / %2d\n", "Worker", count_worker_.load(), workerMax_);
 
-	printf("Update TPS : %d\n", procMessgaeCount);
-	printf("Recv   TPS : %d\n", recvMessageCount);
-	printf("Send   TPS : %d\n", sendMessageCount);
-	printf("Create     : %d\n", messageCount_SS_CreatePlayer);
-	printf("Remove     : %d\n", messageCount_SS_RemovePlayer);
-	printf("Network    : %d\n", messageCount_NETWORK_PACKET);
-	printf("Connect    : %d\n", messageCount_CS_ReqConnectChatServer);
-	printf("Move       : %d\n", messageCount_CS_ReqSectorMove);
-	printf("Chat       : %d\n\n", messageCount_CS_ReqChat);
+	printf("%14s : %8d\n", "Accept TPS", tps_accept);
+	printf("%14s : %8d\n", "Update TPS", tps_logic);
+	printf("%14s : %8d\n", "Create", tps_SS_CreatePlayer);
+	printf("%14s : %8d\n", "Remove", tps_SS_RemovePlayer);
+	printf("%14s : %8d\n", "Recv TPS", tps_recv);
+	printf("%14s : %8d\n", "Enter", tps_CS_ReqEnterServer);
+	printf("%14s : %8d\n", "Move", tps_CS_ReqSectorMove);
+	printf("%14s : %8d\n", "Chat", tps_CS_ReqChat);
+	printf("%14s : %8d\n\n", "Send TPS", tps_send);
 
-	printf("Packet  Pool : %d\n", packetPool_.Capacity());
-	printf("Message Pool : %d\n", messagePool_.Capacity());
-	printf("Player  Pool : %d\n\n", playerPool_.Capacity());
+	printf("%14s : %8d\n", "Packet Pool", packetPool_.Capacity());
+	//printf("%14s : %8d\n", "Message Pool", messagePool_.Capacity());
+	printf("%14s : %8d\n\n", "Player Pool", playerPool_.Capacity());
 }
 
 int ChatServer_Multi::SectorToMapId(unsigned short x, unsigned short y)
@@ -159,14 +124,4 @@ int ChatServer_Multi::SectorToMapId(unsigned short x, unsigned short y)
 		return 3;
 	else
 		return -1;
-}
-
-int ChatServer_Multi::SectorToMapX(unsigned short x)
-{
-	return x % MAP_WIDTH;
-}
-
-int ChatServer_Multi::SectorToMapY(unsigned short y)
-{
-	return y % MAP_HEIGHT;
 }
