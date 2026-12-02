@@ -1,7 +1,7 @@
 #pragma once
-#include "../Utils/Packet.h"
 
 class RpcStub;
+class Packet;
 
 class RpcDispatcher
 {

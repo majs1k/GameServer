@@ -27,8 +27,8 @@ private:
 		unsigned short sectorX_;
 		unsigned short sectorY_;
 
-		void Initialize(int64_t playerId, Email& email, Nickname& nickname);
-		void Initialize(uint64_t sessionId);
+		void Initialize(uint64_t sessionId, int64_t playerId, Email& email, Nickname& nickname);
+		//void Initialize(uint64_t sessionId);
 	};
 
 public:
@@ -61,6 +61,10 @@ private:
 
 	std::list<Player*> sector_[SECTOR_HEIGHT][SECTOR_WIDTH];
 
+	std::recursive_mutex contentsLock_;
+	std::recursive_mutex dbReadLock_;
+	std::recursive_mutex dbWriteLock_;
+
 	// ===================================================================================== //
 	// Protocol
 	// ===================================================================================== //
@@ -74,14 +78,14 @@ private:
 
 	//virtual bool OnRecvPacket(uint64_t sessionId, Packet* packet, ushort protocol);
 
-	void CreatePlayer(uint64_t sessionId);
+	//void CreatePlayer(uint64_t sessionId);
+	//bool IN_CreatePlayer(uint64_t sessionId);
 	void RemovePlayer(uint64_t sessionId);
-	bool IN_CreatePlayer(uint64_t sessionId);
 	bool IN_RemovePlayer(uint64_t sessionId);
 
-	std::atomic<int> tps_SS_CreatePlayer_ = 0;
-	std::atomic<int> tps_SS_RemovePlayer_ = 0;
-	std::atomic<int> dupLoginCountTotal_ = 0;
+	std::atomic<int> tps_IN_CreatePlayer_ = 0;
+	std::atomic<int> tps_IN_RemovePlayer_ = 0;
+	std::atomic<int> count_dupLogin_ = 0;
 
 	// ===================================================================================== //
 	// RPC

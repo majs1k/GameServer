@@ -1,12 +1,15 @@
 {
   "IP": "0.0.0.0",
   "Port": 6000,
-  "SessionMax": 500,
-  "ConcurrentCount": 2,
-  "WorkerCount": 2,
+  "SessionMax": 20000,
+  "ConcurrentCount": 8,
+  "WorkerCount": 16,
 
   "DBHost": "tcp://127.0.0.1:3306",
   "DBUser": "root",
   "DBPassword": "1234",
-  "DBSchema": "test"
+  "DBSchema": "test",
+
+  "RedisHost": "127.0.0.1",
+  "RedisPort": 6379
 }

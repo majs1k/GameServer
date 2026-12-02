@@ -30,22 +30,25 @@ bool ChatServer::CS_ReqEnterServer(uint64_t sessionId, int64_t playerId, Email& 
 	//	redis_.Del("token:" + std::to_string(playerId));
 	//}
 
-	std::lock_guard<std::recursive_mutex> lock(logicLock_);
+	std::lock_guard<std::recursive_mutex> lock(contentsLock_);
 
 
 	auto it = sessionIdToPlayer_.find(sessionId);
 
-	if (it == sessionIdToPlayer_.end())
-		return false;
-
-	Player* player = it->second;
-
-	// 이미 로그인 완료 시 실패 패킷만 보냄
-	if (player->isLogin_)
+	if (it != sessionIdToPlayer_.end())
 	{
 		proxy_.SC_ResEnterServer(sessionId, ELOGIN::FAIL, playerId);
 		return true;
 	}
+
+	//Player* player = it->second;
+
+	//// 이미 로그인 완료 시 실패 패킷만 보냄
+	//if (player->isLogin_)
+	//{
+	//	proxy_.SC_ResEnterServer(sessionId, ELOGIN::FAIL, playerId);
+	//	return true;
+	//}
 
 	auto it2 = playerMap_.find(playerId);
 
@@ -63,14 +66,16 @@ bool ChatServer::CS_ReqEnterServer(uint64_t sessionId, int64_t playerId, Email& 
 			sector_[alreadyLoginedPlayer->sectorY_][alreadyLoginedPlayer->sectorX_].remove(alreadyLoginedPlayer);
 		}
 
-		dupLoginCountTotal_++;
+		count_dupLogin_++;
 		Disconnect(alreadyLoginedPlayer->sessionId_);
-		LOG("CHATSERVER", ELOG::SYSTEM_LEVEL, "duplicate login / id=%d", playerId);
+		//LOG("CHATSERVER", ELOG::SYSTEM_LEVEL, "duplicate login / id=%d", playerId);
 	}
 
-	player->Initialize(playerId, email, nickname);
+	Player* player = playerPool_.Alloc();
+	player->Initialize(sessionId, playerId, email, nickname);
+
+	sessionIdToPlayer_.insert({ player->sessionId_ , player });
 	playerMap_.insert({ playerId, player });
-	// 로그인 성공 시 플레이어로 카운트
 	playerCount_++;
 
 	proxy_.SC_ResEnterServer(sessionId, ELOGIN::SUCCESS, playerId);
@@ -79,7 +84,7 @@ bool ChatServer::CS_ReqEnterServer(uint64_t sessionId, int64_t playerId, Email& 
 
 bool ChatServer::CS_ReqSectorMove(uint64_t sessionId, int64_t playerId, ushort sectorX, ushort sectorY)
 {
-	std::lock_guard<std::recursive_mutex> lock(logicLock_);
+	std::lock_guard<std::recursive_mutex> lock(contentsLock_);
 
 
 	auto it = sessionIdToPlayer_.find(sessionId);
@@ -132,7 +137,7 @@ bool ChatServer::CS_ReqSectorMove(uint64_t sessionId, int64_t playerId, ushort s
 
 bool ChatServer::CS_ReqChat(uint64_t sessionId, int64_t playerId, Chat& chat)
 {
-	std::lock_guard<std::recursive_mutex> lock(logicLock_);
+	std::lock_guard<std::recursive_mutex> lock(contentsLock_);
 
 
 	auto it = sessionIdToPlayer_.find(sessionId);

@@ -32,8 +32,6 @@ private:
 	// ===================================================================================== //
 private:
 
-	static void LogicThread(OmokServer* server);
-
 	void ProcessMQ();
 	void Update();
 

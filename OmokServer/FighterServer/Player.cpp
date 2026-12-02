@@ -59,7 +59,8 @@ void Player::Move()
 		break;
 	}
 
-	//LOG_INFO(L"[LOGIC_MOVE] ID: %d / Action: %d / X: %f / Y: %f", (int)sessionId_, (int)action_, x_, y_);
+	//LOG_INFO(L"[
+	// _MOVE] ID: %d / Action: %d / X: %f / Y: %f", (int)sessionId_, (int)action_, x_, y_);
 }
 
 void Player::MoveLeft()

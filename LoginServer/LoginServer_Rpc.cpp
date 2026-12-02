@@ -8,6 +8,9 @@
 
 bool LoginServer::CS_ReqLogin(uint64_t sessionId, int64_t userId, SessionKey& sessionKey)
 {
+	count_loginWait_++;
+	DWORD time = GetTickCount();
+
 	/// + 특정 플랫폼 API로 조회 -> 인증 성공 -> 세션키 발급(sessionKey)
 
 	Email email;
@@ -82,6 +85,8 @@ bool LoginServer::CS_ReqLogin(uint64_t sessionId, int64_t userId, SessionKey& se
 	/// 로그인 응답
 	proxy_.SC_ResLogin(sessionId, userId, (unsigned char)en_PACKET_CS_LOGIN_RES_LOGIN::dfLOGIN_STATUS_OK, email, nickname,
 		gameServerIpAddress, gameServerPort, chatServerIpAddress, chatServerPort);
+
+	count_loginWait_--;
 
 	return true;
 }

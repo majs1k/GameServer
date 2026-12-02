@@ -1,7 +1,5 @@
 #pragma once
-#include <thread>
-
-#include "Network/LanServer.h"
+#include "Network/LanServer_Lock.h"
 #include "Utils/Packet.h"
 #include "Utils/LockFreeQueue.h"
 #include "Utils/LockQueue.h"
@@ -39,16 +37,13 @@ private:
 	void OnRelease(uint64_t sessionId) override;
 	void OnRecv(uint64_t sessionId, Packet* packet) override;
 
-	static void LogicThread(TestServer* server);
+	static void ContentsThread(TestServer* server);
 	void ProcessMessageQueue();
 	bool PacketProc(uint64_t sessionId, Packet* packet);
 
-	std::thread logicThread_;
+	std::thread contentsThread_;
 	LockFreeQueue<Message*> messageQueue_;
 	MemoryPoolTls<Message> messagePool_;
 
-	static void monitorThread(TestServer* server);
-	void Monitoring();
-
-	std::thread monitorThread_;
+	void Monitoring() override;
 };

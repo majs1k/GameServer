@@ -5,7 +5,7 @@
 #include "Utils/Logger.h"
 #include "Utils/Profiler.h"
 
-#define CONFIG_FILENAME			L"TestConfig.json"
+#define CONFIG_FILENAME			L"testconfig.json"
 
 int main()
 {

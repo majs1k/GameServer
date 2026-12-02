@@ -1,0 +1,262 @@
+#pragma once
+#pragma comment(lib, "mysqlcppconn.lib")
+#pragma comment(lib, "hiredis.lib")
+
+#include <string>
+#include <vector>
+#include <queue>
+#include <unordered_map>
+#include <mutex>
+#include <thread>
+#include <atomic>
+#include <WinSock2.h>
+#include <mswsock.h>
+
+#include "../Utils/RingBuffer.h"
+#include "../Utils/LockStack.h"
+#include "../Utils/MemoryPoolTls.h"
+#include "../Rpc/RpcDispatcher.h"
+
+#include "../Database/MySQL.h"
+#include "../Database/Redis.h"
+
+// HACK: 헤더 변경시 수정
+#define SEND_SIZE				1000
+#define RECV_SIZE				2000
+
+class Packet;
+
+
+class LanServer
+{
+public:
+
+	LanServer();
+	virtual ~LanServer();
+
+	bool Start(std::string ip, int port, int sessionMax, int concurrentMax, int workerMax);
+	void Stop();
+	bool Disconnect(uint64_t sessionId);
+	bool SendPacket(uint64_t sessionId, Packet* packet);
+
+protected:
+
+	virtual bool OnConnectionRequest(const std::string& ip, int port) = 0;
+	virtual void OnAccept(uint64_t sessionId) = 0;
+	virtual void OnRelease(uint64_t sessionId) = 0;
+	virtual void OnRecv(uint64_t sessionId, Packet* packet) = 0;
+
+	bool shutdown_ = false;
+
+	// ============================================================================
+	// IOCP
+	// ============================================================================
+private:
+
+	enum IO_TYPE
+	{
+		SEND = 0,
+		RECV = 1,
+		ACCEPT = 2,
+	};
+
+	struct OverlappedEx
+	{
+		WSAOVERLAPPED overlapped_;
+		IO_TYPE type_;
+	};
+
+private:
+
+	static unsigned int __stdcall WorkerThread(void* param);
+	void WorkerFunc();
+
+	static void AcceptThread(LanServer* server);
+	void AcceptFunc();
+	void CompleteAccept(SOCKET socket);
+
+	HANDLE iocp_;
+	std::vector<HANDLE> workerThreads_;
+
+	std::thread hAcceptThread_;
+	SOCKET listenSocket_;
+	std::string serverIp_;
+	int serverPort_;
+
+protected:
+
+	int concurrentMax_;
+	int workerMax_;
+
+	// ============================================================================
+	// Session
+	// ============================================================================
+private:
+
+	// 클라이언트 세션
+	struct Session
+	{
+		OverlappedEx acceptOverlapped_;
+		SOCKET socket_;
+		uint64_t sessionId_;
+		std::string ip_;
+		int port_;
+		uint64_t acceptTime_;
+		uint64_t lastRecvTime_;
+
+		//RingBuffer sendQueue_{ SEND_SIZE };
+		std::queue<Packet*> sendQueue_;
+		std::queue<Packet*> sendPostQueue_;
+
+		RingBuffer recvQueue_{ RECV_SIZE };
+		//Packet* recvPacket_;
+
+		OverlappedEx sendOverlapped_;
+		OverlappedEx recvOverlapped_;
+		LONG ioCount_ = 0;
+		LONG sendPending_;
+		char acceptBuffer_[100];
+		//LONG disconnectFlag_;
+		std::recursive_mutex sessionLock_;
+
+		Session();
+		~Session();
+
+		void Initialize(uint64_t sessionId, std::string& ip, int port);
+		void Clear();
+	};
+
+	uint64_t GetSessionId(uint64_t sessionId);
+	int GetSessionIndex(uint64_t sessionId);
+
+private:
+
+	//LockStack<int> sessionIndexPool_;
+	//std::vector<Session*> sessions_;
+	std::unordered_map<__int64, Session*> sessionMap_;
+	std::recursive_mutex sessionMapLock_;
+	std::atomic<uint64_t> idSeed_ = 0;
+
+	MemoryPoolTls<Session> sessionPool_;
+
+	constexpr static uint64_t SESSION_ID_MASK = 0x0000ffffffffffff;
+	constexpr static uint64_t SESSION_INDEX_MASK = 0xffff000000000000;
+	constexpr static int SESSION_INDEX_SHIFT = 48;
+
+	constexpr static int INITIAL_TIMEOUT_MS = 2'000;
+	constexpr static int IDLE_TIMEOUT_MS = 40'000;
+
+	void CheckInitialTimeout();
+	void CheckIdleTimeout();
+
+protected:
+
+	std::atomic<int> sessionCount_ = 0;
+	int sessionMax_;
+
+	// ============================================================================
+	// AcceptEx
+	// ============================================================================
+private:
+
+	void AcceptPost(Session* session);
+	void CompleteAccept(Session* session);
+
+	LPFN_ACCEPTEX lpfnAcceptEx_;
+
+	// ============================================================================
+	// Network
+	// ============================================================================
+private:
+
+	void RecvPost(Session* session);
+	void CompleteRecv(Session* session, int numOfBytes);
+	void SendPost(Session* session);
+	void CompleteSend(Session* session, int numOfBytes);
+	void ReleaseSession(Session* session);
+
+protected:
+
+	RpcDispatcher dispatcher_;
+
+	// ============================================================================
+	// Scheduler
+	// ============================================================================
+private:
+
+	static void SchedulerThread(LanServer* server);
+	virtual void Monitoring() {}
+
+	std::thread schedulerThread_;
+
+	// ============================================================================
+	// Counter
+	// ============================================================================
+protected:
+
+	std::atomic<int> tps_accept_ = 0;
+	std::atomic<int> tps_recv_ = 0;
+	std::atomic<int> tps_send_ = 0;
+	std::atomic<int> count_accept_ = 0;
+	std::atomic<int> count_disconnect_ = 0;
+	std::atomic<int> count_timeout_ = 0;
+	std::atomic<int> count_worker_ = 0;
+
+	std::atomic<int> tps_contents_ = 0;
+	std::atomic<int> tps_dbread_ = 0;
+	std::atomic<int> tps_dbwrite_ = 0;
+
+	// ============================================================================
+	// MySQL
+	// ============================================================================
+protected:
+
+	MySQLTls mysql_;
+	RedisTls redis_;
+
+	// ===================================================================================== //
+	// Message
+	// ===================================================================================== //
+protected:
+
+	//struct Message
+	//{
+	//	uint64_t sessionId_;
+	//	Packet* packet_;
+	//	unsigned short protocol_;
+	//	unsigned short type_;
+
+	//	void Initialize(uint64_t sessionId, Packet* packet, unsigned short protocol, unsigned short type = 0)
+	//	{
+	//		sessionId_ = sessionId;
+	//		packet_ = packet;
+	//		protocol_ = protocol;
+	//		type_ = type;
+	//	}
+	//};
+
+	//void ProcessMessageQueue();
+	//void ProcessPacket(uint64_t sessionId, Packet* packet, ushort protocol, ushort type = 0);
+	//virtual bool OnRecvPacket(uint64_t sessionId, Packet* packet, ushort protocol) = 0;
+
+	//MemoryPoolTls<Message> messagePool_;
+	//LockFreeQueue<Message*> messageQueue_;
+
+	//constexpr static ushort NETWORK_PACKET_PROTOCOL = 0;
+
+
+	// ============================================================================
+	// Debugging
+	// ============================================================================
+public:
+
+	/// 채팅 서버 더미에서 attack 안 켰을때 연결 종료 전 = 메세지 도착으로 확인 가능
+	//std::unordered_map<uint64_t, int> debuggingMap_;
+	//std::mutex debuggingLock_;
+
+	/// 로그 사용 시 동기화 문제 추적 안될 때
+	//LockStack<int> debugIndexPool_;
+	//inline static std::atomic<int> testcount = 0;
+	//// playerId -> sessionId
+	//std::map<int64_t, uint64_t> testset;
+};

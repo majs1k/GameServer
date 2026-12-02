@@ -1,14 +1,20 @@
 #include <conio.h>
 #include "TestClient.h"
+#include "Utils/ConfigLoader.h"
+#include "Utils/CrashDump.h"
+#include "Utils/Logger.h"
+#include "Utils/Profiler.h"
 
-#define SERVER_IP			L"127.0.0.1"
-#define SERVER_PORT			6000
+#define CONFIG_FILENAME			L"testclientconfig.json"
 
 int main()
 {
-	TestClient client;
+	CrashDump().Initialize();
+	LOG_INIT("./Log", ELOG_MODE::NONE_MODE);
+	ConfigLoader::Instance().Load(CONFIG_FILENAME);
 
-	client.Connect(SERVER_IP, SERVER_PORT);
+	TestClient client;
+	client.Connect();
 
 	while (1)
 	{

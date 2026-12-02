@@ -1,151 +1,5 @@
 
-bool LanServer::SendPacket(uint64_t sessionId, Packet* packet)
-{
-	sessionMapLock_.lock();
-
-	auto it = sessionMap_.find(sessionId);
-
-	if (it == sessionMap_.end())
-	{
-		sessionMapLock_.unlock();
-
-		return false;
-	}
-
-	Session* session = (*it).second;
-
-	session->sessionLock_.lock();
-
-	sessionMapLock_.unlock();
-
-	packet->SetTestHeader();
-
-	//session->sendQueue_.Enqueue(packet);
-	session->sendQueue_.Enqueue(packet->GetHeaderPtr(), packet->GetHeaderSize() + packet->UseSize());
-
-	delete packet;
-
-	InterlockedIncrement(&tps_send_);
-
-	SendPost(session);
-
-	session->sessionLock_.unlock();
-
-	return true;
-}
-
-unsigned int __stdcall LanServer::AcceptThread(void* param)
-{
-	LanServer* server = (LanServer*)param;
-
-	while (1)
-	{
-		SOCKADDR_IN clientAddr;
-		int addrLen;
-		addrLen = sizeof(clientAddr);
-
-		SOCKET clientSock = accept(server->listenSocket_, (SOCKADDR*)&clientAddr, &addrLen);
-		if (clientSock == INVALID_SOCKET)
-		{
-			int error = WSAGetLastError();
-			printf("accept() error: %d", error);
-			continue;
-		}
-
-		InterlockedIncrement(&server->tps_accept_);
-
-		CHAR str[16];
-		InetNtopA(AF_INET, &clientAddr.sin_addr, str, 16);
-		std::string ip = str;
-		int port = ntohs(clientAddr.sin_port);
-
-		// 허용되지 않은 ip와 port라면 바로 연결을 끊음
-		if (!server->OnConnectionRequest(ip, port))
-		{
-			closesocket(clientSock);
-			continue;
-		}
-
-		Session* session = new Session();
-
-		// idSeed_는 이 스레드에서만 변경 가능
-		session->Initialize(clientSock, ip, port, ++(server->idSeed_));
-
-		server->sessionMapLock_.lock();
-
-		server->sessionMap_.insert({ session->sessionId_, session });
-
-		server->sessionMapLock_.unlock();
-
-		server->sessionCount_++;
-
-		CreateIoCompletionPort((HANDLE)clientSock, server->hIOCP_, (ULONG_PTR)session, 0);
-
-		server->RecvPost(session);
-
-		// 위치 주의
-		server->OnAccept(session->sessionId_);
-	}
-
-	return 0;
-}
-
-void LanServer::CompleteRecv(Session* session, int numOfBytes)
-{
-	session->recvQueue_.MoveRear(numOfBytes);
-
-	while (1)
-	{
-		int useSize = session->recvQueue_.UseSize();
-
-		if (session->recvQueue_.IsFull())
-		{
-			LOG_INFO(L"recvQueue full");
-
-			//연결 종료 로직
-
-			return;
-		}
-
-		if (useSize < sizeof(MY_HEADER))
-			break;
-
-		MY_HEADER header;
-
-		session->recvQueue_.Peek((char*)&header, sizeof(MY_HEADER));
-
-		int messageSize = header.size_;
-
-		if (messageSize < 0)
-			break;
-
-		if (useSize < sizeof(MY_HEADER) + messageSize)
-			break;
-
-		//session->recvQueue_.MoveFront(sizeof(TEST_HEADER));
-
-		Packet* packet = new Packet();
-		packet->Initialize();
-
-		// 헤더 + 바디 전부 디큐
-		session->recvQueue_.Dequeue(packet->GetBufferPtr(), messageSize + sizeof(MY_HEADER));
-
-		// 메세지 사이즈만큼만 무브
-		packet->MoveWritePos(messageSize);
-
-		InterlockedIncrement(&tps_recv_);
-
-		OnRecv(session->sessionId_, packet);
-	}
-
-	// WSARecv() 이전에 호출
-	InterlockedIncrement(&session->ioCount_);
-
-	RecvPost(session);
-
-	ReleaseSession(session);
-}
-
+/// TODO: LanClient에 추가
 void LanServer::SendPost(Session* session)
 {
 	if (InterlockedExchange(&session->sendPending_, 1) == 1)
@@ -194,23 +48,18 @@ void LanServer::SendPost(Session* session)
 		int error = WSAGetLastError();
 
 		if (error == ERROR_IO_PENDING)
-		{
-			//printf("send Direct IO\n");
-		}
-		else if (error == WSAECONNRESET || error == WSAECONNABORTED)
+			return;
+
+		if (error == WSAECONNRESET || error == WSAECONNABORTED)
 		{
 			ReleaseSession(session);
-
 			return;
 		}
-		else
-		{
-			LOG(L"WSASend() error: %d, iocount: %d", error, session->ioCount_);
-			//__debugbreak();
-			ReleaseSession(session);
 
-			return;
-		}
+		LOG(L"WSASend() error: %d, iocount: %d", error, session->ioCount_);
+		//__debugbreak();
+		ReleaseSession(session);
+		return;
 	}
 }
 
@@ -222,34 +71,14 @@ void LanServer::CompleteSend(Session* session, int numOfBytes)
 
 	session->sessionLock_.lock();
 
-	int s = session->sendQueue_.UseSize();
+	int size = session->sendQueue_.UseSize();
 
 	session->sessionLock_.unlock();
 
-	if (s > 0)
+	if (size > 0)
+	{
 		SendPost(session);
+	}
 
 	ReleaseSession(session);
-}
-
-void LanServer::ReleaseSession(Session* session)
-{
-	if (InterlockedDecrement(&session->ioCount_) == 0)
-	{
-		sessionMapLock_.lock();
-
-		sessionMap_.erase(session->sessionId_);
-
-		session->sessionLock_.lock();
-
-		sessionMapLock_.unlock();
-
-		session->sessionLock_.unlock();
-
-		OnRelease(session->sessionId_);
-
-		delete session;
-
-		InterlockedDecrement(&sessionCount_);
-	}
 }

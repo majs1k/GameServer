@@ -6,28 +6,19 @@
 
 bool ChatServer_Multi::CS_ReqEnterServer(uint64_t sessionId, int64_t playerId, Email& email, Nickname& nickname, SessionKey& sessionKey)
 {
-	Player* player;
-
 	{
 		std::lock_guard<std::mutex> lock(sessionIdToPlayerLock_);
 
 		auto it = sessionIdToPlayer_.find(sessionId);
 
-		if (it == sessionIdToPlayer_.end())
-			return false;
-
-		player = it->second;
+		if (it != sessionIdToPlayer_.end())
+		{
+			proxy_.SC_ResEnterServer(sessionId, ELOGIN::FAIL, playerId);
+			return true;
+		}
 	}
 
-	std::lock_guard<std::recursive_mutex> lock(mapLock_[player->mapId_]);
-
-
-	// 이미 로그인 완료 시 실패 패킷만 보냄
-	if (player->isLogin_)
-	{
-		proxy_.SC_ResEnterServer(sessionId, ELOGIN::FAIL, playerId);
-		return true;
-	}
+	std::lock_guard<std::recursive_mutex> lock(mapLock_[INITIAL_MAP_ID]);
 
 	Player* alreadyLoginedPlayer = nullptr;
 
@@ -44,33 +35,42 @@ bool ChatServer_Multi::CS_ReqEnterServer(uint64_t sessionId, int64_t playerId, E
 
 			// 반드시 여기서 삭제
 			playerMap_.erase({ alreadyLoginedPlayer->playerId_ });
-
 		}
 	}
 
+	/// TODO: 다른 맵의 자원에 접근함... 수정
 	if (alreadyLoginedPlayer != nullptr)
 	{
 		if (alreadyLoginedPlayer->isInitSector_)
 		{
-			worldMap_[alreadyLoginedPlayer->sectorY_][alreadyLoginedPlayer->sectorX_].remove(alreadyLoginedPlayer);
+			{
+				std::lock_guard<std::recursive_mutex> lock(mapLock_[alreadyLoginedPlayer->mapId_]);
+				
+				sector_[alreadyLoginedPlayer->mapId_][alreadyLoginedPlayer->sectorY_][alreadyLoginedPlayer->sectorX_].remove(alreadyLoginedPlayer);
+			}
 		}
 
-		dupLoginCountTotal_++;
+		count_dupLogin_++;
 		Disconnect(alreadyLoginedPlayer->sessionId_);
 	}
 
 	// + 세션 키 인증
 
-	player->Initialize(playerId, email, nickname);
+	Player* player = playerPool_.Alloc();
+	player->Initialize(sessionId, playerId, email, nickname);
+
+	{
+		std::lock_guard<std::mutex> lock(sessionIdToPlayerLock_);
+
+		sessionIdToPlayer_.insert({ player->sessionId_ , player });
+	}
 
 	{
 		std::lock_guard<std::mutex> lock(playerMapLock_);
 
-		/// 초기 맵에서 생성
 		playerMap_.insert({ playerId, player });
 	}
 
-	// 로그인 성공 시 플레이어로 카운트
 	playerCount_++;
 
 	proxy_.SC_ResEnterServer(sessionId, ELOGIN::SUCCESS, playerId);
@@ -119,7 +119,7 @@ bool ChatServer_Multi::CS_ReqSectorMove(uint64_t sessionId, int64_t playerId, us
 		if (player->isInitSector_)
 		{
 			/// 섹터 제거
-			worldMap_[player->sectorY_][player->sectorX_].remove(player);
+			sector_[player->mapId_][player->sectorY_][player->sectorX_].remove(player);
 		}
 		else
 		{
@@ -132,7 +132,7 @@ bool ChatServer_Multi::CS_ReqSectorMove(uint64_t sessionId, int64_t playerId, us
 			player->sectorY_ = sectorY;
 
 			/// 섹터 삽입
-			worldMap_[player->sectorY_][player->sectorX_].push_back(player);
+			sector_[player->mapId_][player->sectorY_][player->sectorX_].push_back(player);
 
 			proxy_.SC_ResSectorMove(sessionId, player->playerId_, player->sectorX_, player->sectorY_);
 			return true;
@@ -151,7 +151,7 @@ bool ChatServer_Multi::CS_ReqSectorMove(uint64_t sessionId, int64_t playerId, us
 	player->mapId_ = targetMapId;
 
 	/// 섹터 삽입
-	worldMap_[player->sectorY_][player->sectorX_].push_back(player);
+	sector_[player->mapId_][player->sectorY_][player->sectorX_].push_back(player);
 
 	proxy_.SC_ResSectorMove(sessionId, player->playerId_, player->sectorX_, player->sectorY_);
 	return true;
@@ -208,7 +208,7 @@ bool ChatServer_Multi::CS_ReqChat(uint64_t sessionId, int64_t playerId, Chat& ch
 
 			if (targetMapId == player->mapId_)
 			{
-				for (auto& target : worldMap_[sectorNY][sectorNX])
+				for (auto& target : sector_[player->mapId_][sectorNY][sectorNX])
 				{
 					//if (target->isLogin_)
 					{

@@ -136,7 +136,7 @@
     <ClInclude Include="Database\MySQL.h" />
     <ClInclude Include="Database\Redis.h" />
     <ClInclude Include="Network\LanClient.h" />
-    <ClInclude Include="Network\LanServer.h" />
+    <ClInclude Include="Network\LanServer_Lock.h" />
     <ClInclude Include="Network\NetServer.h" />
     <ClInclude Include="Utils\CommonUtility.h" />
     <ClInclude Include="Utils\ConfigLoader.h" />
@@ -196,9 +196,13 @@
     <ClInclude Include="Utils\TickController.h" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="Network\LanClient.cpp" />
-    <ClCompile Include="Network\LanServer_1.cpp" />
-    <ClCompile Include="Network\LanServer_2.cpp" />
+    <ClCompile Include="Network\LanClient_1.cpp" />
+    <ClCompile Include="Network\LanClient_2.cpp" />
+    <ClCompile Include="Network\LanClient_3.cpp" />
+    <ClCompile Include="Network\LanServer_Lock_1.cpp" />
+    <ClCompile Include="Network\LanServer_Lock_2.cpp" />
+    <ClCompile Include="Network\LanServer_Lock_3.cpp" />
+    <ClCompile Include="Network\NetServer_3.cpp" />
     <ClCompile Include="Network\NetServer_2.cpp" />
     <ClCompile Include="Network\NetServer_1.cpp" />
   </ItemGroup>

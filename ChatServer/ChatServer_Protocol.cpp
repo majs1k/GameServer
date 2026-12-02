@@ -23,19 +23,29 @@
 //	}
 //}
 
-void ChatServer::CreatePlayer(uint64_t sessionId)
-{
-	//Message* message = messagePool_.Alloc();
-	//message->Initialize(sessionId, nullptr, IN_CREATE_PLAYER);
-
-	//messageQueue_.Enqueue(message);
-
-	std::lock_guard<std::recursive_mutex> lock(logicLock_);
-
-	tps_logic_++;
-	tps_SS_CreatePlayer_++;
-	IN_CreatePlayer(sessionId);
-}
+//void ChatServer::CreatePlayer(uint64_t sessionId)
+//{
+//	//Message* message = messagePool_.Alloc();
+//	//message->Initialize(sessionId, nullptr, IN_CREATE_PLAYER);
+//
+//	//messageQueue_.Enqueue(message);
+//
+//	tps_contents_++;
+//	tps_IN_CreatePlayer_++;
+//
+//	std::lock_guard<std::recursive_mutex> lock(contentsLock_);
+//
+//	IN_CreatePlayer(sessionId);
+//}
+//
+//bool ChatServer::IN_CreatePlayer(uint64_t sessionId)
+//{
+//	Player* player = playerPool_.Alloc();
+//	player->Initialize(sessionId);
+//
+//	sessionIdToPlayer_.insert({ player->sessionId_ , player });
+//	return true;
+//}
 
 void ChatServer::RemovePlayer(uint64_t sessionId)
 {
@@ -44,20 +54,12 @@ void ChatServer::RemovePlayer(uint64_t sessionId)
 
 	//messageQueue_.Enqueue(message);
 
-	std::lock_guard<std::recursive_mutex> lock(logicLock_);
+	tps_contents_++;
+	tps_IN_RemovePlayer_++;
 
-	tps_logic_++;
-	tps_SS_RemovePlayer_++;
+	std::lock_guard<std::recursive_mutex> lock(contentsLock_);
+
 	IN_RemovePlayer(sessionId);
-}
-
-bool ChatServer::IN_CreatePlayer(uint64_t sessionId)
-{
-	Player* player = playerPool_.Alloc();
-	player->Initialize(sessionId);
-
-	sessionIdToPlayer_.insert({ player->sessionId_ , player });
-	return true;
 }
 
 bool ChatServer::IN_RemovePlayer(uint64_t sessionId)

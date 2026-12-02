@@ -6,7 +6,6 @@
 #include <vector>
 #include <queue>
 #include <unordered_map>
-//#include <stack>
 //#include <mutex>
 #include <thread>
 #include <atomic>
@@ -28,55 +27,9 @@
 
 class Packet;
 
+
 class NetServer
 {
-private:
-
-	enum IO_TYPE
-	{
-		SEND = 0,
-		RECV = 1,
-		ACCEPT = 2,
-	};
-
-	struct OverlappedEx
-	{
-		WSAOVERLAPPED overlapped_;
-		IO_TYPE type_;
-	};
-
-	// 클라이언트 세션
-	struct Session
-	{
-		OverlappedEx acceptOverlapped_;
-		SOCKET socket_;
-		uint64_t sessionId_;
-		std::string ip_;
-		int port_;
-		uint64_t lastRecvTime_;
-
-		//RingBuffer sendQueue_{ SEND_SIZE };
-		//std::queue<Packet*> sendQueue_;
-		LockFreeQueue<Packet*> sendQueue_;
-		std::queue<Packet*> sendPostQueue_;
-
-		RingBuffer recvQueue_{ RECV_SIZE };
-		//Packet* recvPacket_;
-
-		OverlappedEx sendOverlapped_;
-		OverlappedEx recvOverlapped_;
-		LONG ioCount_ = 0;
-		LONG sendPending_;
-		char acceptBuffer[100];
-		//std::recursive_mutex sessionLock_;
-
-		Session();
-		~Session();
-
-		void Initialize(uint64_t sessionId, std::string& ip, int port);
-		void Clear();
-	};
-
 public:
 
 	NetServer();
@@ -101,13 +54,32 @@ protected:
 	// ============================================================================
 private:
 
+	enum IO_TYPE
+	{
+		SEND = 0,
+		RECV = 1,
+		ACCEPT = 2,
+	};
+
+	struct OverlappedEx
+	{
+		WSAOVERLAPPED overlapped_;
+		IO_TYPE type_;
+	};
+
+private:
+	
 	static unsigned int __stdcall WorkerThread(void* param);
 	void WorkerFunc();
 
-	HANDLE workerCompletionPort_;
-	std::vector<HANDLE> workerThread_;
+	static void AcceptThread(NetServer* server);
+	void AcceptFunc();
+	void CompleteAccept(SOCKET socket);
 
-	HANDLE hAcceptThread_;
+	HANDLE iocp_;
+	std::vector<HANDLE> workerThreads_;
+
+	std::thread hAcceptThread_;
 	SOCKET listenSocket_;
 	std::string serverIp_;
 	int serverPort_;
@@ -121,6 +93,38 @@ protected:
 	// Session
 	// ============================================================================
 private:
+
+	// 클라이언트 세션
+	struct Session
+	{
+		OverlappedEx acceptOverlapped_;
+		SOCKET socket_;
+		uint64_t sessionId_;
+		std::string ip_;
+		int port_;
+		uint64_t acceptTime_;
+		uint64_t lastRecvTime_;
+
+		LockFreeQueue<Packet*> sendQueue_;
+		std::queue<Packet*> sendPostQueue_;
+
+		RingBuffer recvQueue_{ RECV_SIZE };
+		//Packet* recvPacket_;
+
+		OverlappedEx sendOverlapped_;
+		OverlappedEx recvOverlapped_;
+		LONG ioCount_ = 0;
+		LONG sendPending_;
+		char acceptBuffer_[100];
+		LONG disconnectFlag_;
+		//std::recursive_mutex sessionLock_;
+
+		Session();
+		~Session();
+
+		void Initialize(uint64_t sessionId, std::string& ip, int port);
+		void Clear();
+	};
 
 	uint64_t GetSessionId(uint64_t sessionId);
 	int GetSessionIndex(uint64_t sessionId);
@@ -138,19 +142,16 @@ private:
 	constexpr static int SESSION_INDEX_SHIFT = 48;
 	constexpr static int RELEASE_MASK = 0x00010000;
 
+	constexpr static int INITIAL_TIMEOUT_MS = 2'000;
+	constexpr static int IDLE_TIMEOUT_MS = 40'000;
+
+	void CheckInitialTimeout();
+	void CheckIdleTimeout();
+
 protected:
 
 	std::atomic<int> sessionCount_ = 0;
 	int sessionMax_;
-
-	// ============================================================================
-	// Accept Thread
-	// ============================================================================
-private:
-
-	static unsigned int __stdcall AcceptThread(void* param);
-	void AcceptFunc();
-	void CompleteAccept(SOCKET socket);
 
 	// ============================================================================
 	// AcceptEx
@@ -173,30 +174,19 @@ private:
 	void CompleteSend(Session* session, int numOfBytes);
 	void ReleaseSession(Session* session);
 
-	// ============================================================================
-	// Logic Thread
-	// ============================================================================
 protected:
-	//static void LogicThread(NetServer* server);
 
-	//std::thread logicThread_;
 	RpcDispatcher dispatcher_;
 
-	std::recursive_mutex logicLock_;
-	std::recursive_mutex dbReadLock_;
-	std::recursive_mutex dbWriteLock_;
-
 	// ============================================================================
-	// Scheduler Thread
+	// Scheduler
 	// ============================================================================
 private:
 
 	static void SchedulerThread(NetServer* server);
-	void CheckTimeout();
 	virtual void Monitoring() {}
 
 	std::thread schedulerThread_;
-	constexpr static int TIMEOUT_MS = 40'000;
 
 	// ============================================================================
 	// Counter
@@ -210,7 +200,8 @@ protected:
 	std::atomic<int> count_disconnect_ = 0;
 	std::atomic<int> count_timeout_ = 0;
 	std::atomic<int> count_worker_ = 0;
-	std::atomic<int> tps_logic_ = 0;
+
+	std::atomic<int> tps_contents_ = 0;
 	std::atomic<int> tps_dbread_ = 0;
 	std::atomic<int> tps_dbwrite_ = 0;
 
@@ -258,7 +249,7 @@ protected:
 	// ============================================================================
 public:
 
-	/// 더미에서 attack 안 켰을때 연결 종료 전 = 메세지 도착으로 확인 가능
+	/// 채팅 서버 더미에서 attack 안 켰을때 연결 종료 전 = 메세지 도착으로 확인 가능
 	//std::unordered_map<uint64_t, int> debuggingMap_;
 	//std::mutex debuggingLock_;
 

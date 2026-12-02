@@ -2,32 +2,32 @@
 #include "Utils/Packet.h"
 
 
-void TestClient::OnConnect()
+void TestClient::OnConnect(uint64_t sessionId)
 {
 }
 
-void TestClient::OnRelease()
+void TestClient::OnRelease(uint64_t sessionId)
 {
 }
 
-void TestClient::OnRecv(Packet* packet)
+void TestClient::OnRecv(uint64_t sessionId, Packet* packet)
 {
-	__int64 data;
+	int64_t data;
 	*packet >> data;
-
-	delete packet;
 
 	std::cout << data << std::endl;
 }
 
 void TestClient::SendTestNum()
 {
-	static __int64 seed_;
+	static int64_t seed_;
 
-	Packet* packet2 = new Packet();
-	packet2->Initialize(5);
+	Packet* packet2 = packetPool_.Alloc();
+	packet2->Initialize(sizeof(LAN_HEADER));
 
 	*packet2 << seed_++;
 
-	SendPacket(packet2);
+	SendPacket(0, packet2);
+
+	packet2->Free();
 }

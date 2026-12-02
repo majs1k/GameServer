@@ -8,8 +8,6 @@
 
 OmokServer::OmokServer()
 {
-	logicThread_ = std::thread(LogicThread, this);
-
 	matchMaker_.Initialize(&roomManager_);
 
 	g_RpcProxy->server_ = this;
@@ -32,7 +30,6 @@ OmokServer::OmokServer()
 
 OmokServer::~OmokServer()
 {
-	logicThread_.join();
 }
 
 bool OmokServer::OnConnectionRequest(const std::string& ip, int port)
@@ -70,7 +67,7 @@ void OmokServer::OnRecv(uint64_t sessionId, Packet* packet)
 {
 }
 
-void OmokServer::LogicThread(OmokServer* server)
+void OmokServer::ContentsThread(OmokServer* server)
 {
 	while (!server->shutdown_)
 	{

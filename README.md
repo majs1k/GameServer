@@ -9,7 +9,6 @@ Platform : Windows / Visual Studio 2022
 ## Details
 
 * IOCP 네트워크 라이브러리 구현
-* IO / Logic / DB Thread
 * Stateful Server
 
 ---

@@ -4,21 +4,22 @@
 #include "Utils/Profiler.h"
 
 
-void ChatServer_Multi::Player::Initialize(int64_t playerId, Email& email, Nickname& nickname)
+void ChatServer_Multi::Player::Initialize(uint64_t sessionId, int64_t playerId, Email& email, Nickname& nickname)
 {
+	sessionId_ = sessionId;
 	playerId_ = playerId;
 	email_ = email;
 	nickname_ = nickname;
 	isLogin_ = true;
-	//isInitSector_ = false;
-}
-
-void ChatServer_Multi::Player::Initialize(uint64_t sessionId)
-{
-	sessionId_ = sessionId;
-	isLogin_ = false;
 	isInitSector_ = false;
 }
+
+//void ChatServer_Multi::Player::Initialize(uint64_t sessionId)
+//{
+//	sessionId_ = sessionId;
+//	isLogin_ = false;
+//	isInitSector_ = false;
+//}
 
 ChatServer_Multi::ChatServer_Multi()
 {
@@ -37,7 +38,7 @@ bool ChatServer_Multi::OnConnectionRequest(const std::string& ip, int port)
 
 void ChatServer_Multi::OnAccept(uint64_t sessionId)
 {
-	CreatePlayer(sessionId);
+	//CreatePlayer(sessionId);
 }
 
 void ChatServer_Multi::OnRelease(uint64_t sessionId)
@@ -73,12 +74,12 @@ void ChatServer_Multi::OnRecv(uint64_t sessionId, Packet* packet)
 void ChatServer_Multi::Monitoring()
 {
 	int tps_accept = tps_accept_.exchange(0);
-	int tps_logic = tps_logic_.exchange(0);
+	int tps_contents = tps_contents_.exchange(0);
 	int tps_recv = tps_recv_.exchange(0);
 	int tps_send = tps_send_.exchange(0);
 
-	int tps_SS_CreatePlayer = tps_SS_CreatePlayer_.exchange(0);
-	int tps_SS_RemovePlayer = tps_SS_RemovePlayer_.exchange(0);
+	int tps_SS_CreatePlayer = tps_IN_CreatePlayer_.exchange(0);
+	int tps_SS_RemovePlayer = tps_IN_RemovePlayer_.exchange(0);
 	int tps_CS_ReqEnterServer = tps_CS_ReqEnterServer_.exchange(0);
 	int tps_CS_ReqSectorMove = tps_CS_ReqSectorMove_.exchange(0);
 	int tps_CS_ReqChat = tps_CS_ReqChat_.exchange(0);
@@ -92,13 +93,13 @@ void ChatServer_Multi::Monitoring()
 
 	printf("%14s : %8d\n", "Accept", count_accept_.load());
 	printf("%14s : %8d\n", "Discon", count_disconnect_.load());
-	printf("%14s : %8d\n", "DupLogin", dupLoginCountTotal_.load());
+	printf("%14s : %8d\n", "DupLogin", count_dupLogin_.load());
 	printf("%14s : %8d\n", "Timeout", count_timeout_.load());
 	//printf("%14s : %8d\n", "MessageQ", messageQueue_.Size());
-	printf("%14s : %8d / %2d\n", "Worker", count_worker_.load(), workerMax_);
+	printf("%14s : %8d / %2d\n\n", "Worker", count_worker_.load(), workerMax_);
 
 	printf("%14s : %8d\n", "Accept TPS", tps_accept);
-	printf("%14s : %8d\n", "Update TPS", tps_logic);
+	printf("%14s : %8d\n", "Contents TPS", tps_contents);
 	printf("%14s : %8d\n", "Create", tps_SS_CreatePlayer);
 	printf("%14s : %8d\n", "Remove", tps_SS_RemovePlayer);
 	printf("%14s : %8d\n", "Recv TPS", tps_recv);

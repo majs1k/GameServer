@@ -25,11 +25,11 @@ private:
 		// 0 ~ 49
 		unsigned short sectorX_;
 		unsigned short sectorY_;
-		/// 추가
+		// 0 1 2 3
 		int mapId_;
 
-		void Initialize(int64_t playerId, Email& email, Nickname& nickname);
-		void Initialize(uint64_t sessionId);
+		void Initialize(uint64_t sessionId, int64_t playerId, Email& email, Nickname& nickname);
+		//void Initialize(uint64_t sessionId);
 	};
 
 	enum PROTOCOL
@@ -55,19 +55,6 @@ private:
 	void Monitoring() override;
 
 	// ===================================================================================== //
-	// Thraed
-	// ===================================================================================== //
-private:
-
-	//static void LogicThread(ChatServer_Multi* server, int mapId);
-
-	constexpr static int MAP_COUNT = 4;
-	constexpr static int INITIAL_MAP_ID = 0;
-	//inline static thread_local int tls_MapId_;
-
-	//std::thread logicThread_[MAP_COUNT];
-
-	// ===================================================================================== //
 	// Player
 	// ===================================================================================== //
 private:
@@ -81,12 +68,17 @@ private:
 
 	constexpr static int SECTOR_WIDTH = 50;
 	constexpr static int SECTOR_HEIGHT = 50;
-	//constexpr static int MAP_WIDTH = 25;
-	//constexpr static int MAP_HEIGHT = 25;
 	constexpr static int dx[3] = { 0, 1, -1 };
 	constexpr static int dy[3] = { 0, 1, -1 };
 
-	std::list<Player*> worldMap_[SECTOR_HEIGHT][SECTOR_WIDTH];
+	constexpr static int MAP_COUNT = 4;
+	constexpr static int INITIAL_MAP_ID = 0;
+
+	std::list<Player*> sector_[MAP_COUNT][SECTOR_HEIGHT][SECTOR_WIDTH];
+	/// TODO: 무조건 맵락부터 잡고 다른 락 획득할것?
+	std::recursive_mutex mapLock_[MAP_COUNT];
+	std::recursive_mutex dbReadLock_;
+	std::recursive_mutex dbWriteLock_;
 
 	// ===================================================================================== //
 	// Protocol
@@ -125,15 +117,15 @@ private:
 	//	}
 	//}
 
-	void CreatePlayer(uint64_t sessionId);
+	//void CreatePlayer(uint64_t sessionId);
+	//bool IN_CreatePlayer(uint64_t sessionId);
 	void RemovePlayer(uint64_t sessionId);
-	bool IN_CreatePlayer(uint64_t sessionId);
 	bool IN_RemovePlayer(uint64_t sessionId);
 
 	std::atomic<int> tps_network_ = 0;
-	std::atomic<int> tps_SS_CreatePlayer_ = 0;
-	std::atomic<int> tps_SS_RemovePlayer_ = 0;
-	std::atomic<int> dupLoginCountTotal_ = 0;
+	std::atomic<int> tps_IN_CreatePlayer_ = 0;
+	std::atomic<int> tps_IN_RemovePlayer_ = 0;
+	std::atomic<int> count_dupLogin_ = 0;
 
 	// ===================================================================================== //
 	// RPC
@@ -153,7 +145,4 @@ private:
 private:
 
 	int SectorToMapId(unsigned short x, unsigned short y);
-
-	/// 무조건 맵락부터 잡고 다른 락 획득할것
-	std::recursive_mutex mapLock_[4];
 };

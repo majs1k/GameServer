@@ -2,20 +2,34 @@
 #include "RpcModule.h"
 
 
-void ChatServer_Multi::CreatePlayer(uint64_t sessionId)
-{
-	//Message* message = messagePool_.Alloc();
-	//message->Initialize(sessionId, nullptr, IN_CREATE_PLAYER);
-
-	//messageQueue_[INITIAL_MAP_ID].Enqueue(message);
-
-
-	std::lock_guard<std::recursive_mutex> lock(mapLock_[INITIAL_MAP_ID]);
-
-	tps_logic_++;
-	tps_SS_CreatePlayer_++;
-	IN_CreatePlayer(sessionId);
-}
+//void ChatServer_Multi::CreatePlayer(uint64_t sessionId)
+//{
+//	//Message* message = messagePool_.Alloc();
+//	//message->Initialize(sessionId, nullptr, IN_CREATE_PLAYER);
+//
+//	//messageQueue_[INITIAL_MAP_ID].Enqueue(message);
+//
+//	std::lock_guard<std::recursive_mutex> lock(mapLock_[INITIAL_MAP_ID]);
+//
+//	tps_contents_++;
+//	tps_IN_CreatePlayer_++;
+//	IN_CreatePlayer(sessionId);
+//}
+//
+//bool ChatServer_Multi::IN_CreatePlayer(uint64_t sessionId)
+//{
+//	Player* player = playerPool_.Alloc();
+//
+//	player->Initialize(sessionId);
+//
+//	{
+//		std::lock_guard<std::mutex> lock(sessionIdToPlayerLock_);
+//
+//		sessionIdToPlayer_.insert({ player->sessionId_ , player });
+//	}
+//
+//	return true;
+//}
 
 void ChatServer_Multi::RemovePlayer(uint64_t sessionId)
 {
@@ -39,24 +53,9 @@ void ChatServer_Multi::RemovePlayer(uint64_t sessionId)
 
 	std::lock_guard<std::recursive_mutex> lock(mapLock_[player->mapId_]);
 
-	tps_logic_++;
-	tps_SS_RemovePlayer_++;
+	tps_contents_++;
+	tps_IN_RemovePlayer_++;
 	IN_RemovePlayer(sessionId);
-}
-
-bool ChatServer_Multi::IN_CreatePlayer(uint64_t sessionId)
-{
-	Player* player = playerPool_.Alloc();
-
-	player->Initialize(sessionId);
-
-	{
-		std::lock_guard<std::mutex> lock(sessionIdToPlayerLock_);
-
-		sessionIdToPlayer_.insert({ player->sessionId_ , player });
-	}
-
-	return true;
 }
 
 bool ChatServer_Multi::IN_RemovePlayer(uint64_t sessionId)
@@ -88,7 +87,7 @@ bool ChatServer_Multi::IN_RemovePlayer(uint64_t sessionId)
 
 		if (player->isInitSector_)
 		{
-			worldMap_[player->sectorY_][player->sectorX_].remove(player);
+			sector_[player->mapId_][player->sectorY_][player->sectorX_].remove(player);
 		}
 	}
 

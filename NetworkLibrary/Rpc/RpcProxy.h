@@ -1,6 +1,5 @@
 #pragma once
 #include <vector>
-#include "../Utils/Packet.h"
 
 class NetServer;
 

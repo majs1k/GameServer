@@ -1,5 +1,6 @@
 #include "../Network/NetServer.h"
 #include "RpcProxy.h"
+#include "../Utils/Packet.h"
 
 
 void RpcProxy::CS_ReqEnterServer(uint64_t sessionId, int64_t playerId, Email& email, Nickname& nickname, SessionKey& sessionKey)

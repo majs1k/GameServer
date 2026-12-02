@@ -7,14 +7,12 @@
 
 TestServer::TestServer()
 {
-	logicThread_ = std::thread(LogicThread, this);
-	monitorThread_ = std::thread(monitorThread, this);
+	contentsThread_ = std::thread(ContentsThread, this);
 }
 
 TestServer::~TestServer()
 {
-	logicThread_.join();
-	monitorThread_.join();
+	contentsThread_.join();
 }
 
 bool TestServer::OnConnectionRequest(const std::string& ip, int port)
@@ -60,7 +58,7 @@ void TestServer::OnRecv(uint64_t sessionId, Packet* packet)
 	//messageQueue_.Enqueue(message);
 }
 
-void TestServer::LogicThread(TestServer* server)
+void TestServer::ContentsThread(TestServer* server)
 {
 	while (!server->shutdown_)
 	{
@@ -120,37 +118,24 @@ bool TestServer::PacketProc(uint64_t sessionId, Packet* packet)
 	return true;
 }
 
-void TestServer::monitorThread(TestServer* server)
-{
-	while (!server->shutdown_)
-	{
-		server->Monitoring();
-
-		Sleep(1'000);
-	}
-}
-
 void TestServer::Monitoring()
 {
 	int tps_accept = tps_accept_.exchange(0);
-
 	int tps_recv = tps_recv_.exchange(0);
 	int tps_send = tps_send_.exchange(0);
-
 
 	printf("=========================\n");
 	printf("=========================\n\n");
 
-	printf("Session	   : %d\n", sessionCount_);
+	printf("Session	   : %d\n\n", sessionCount_.load());
 
 	printf("Accept     : %d\n", count_accept_.load());
-	printf("Discon     : %d\n", count_disconnect.load());
-
+	printf("Discon     : %d\n", count_disconnect_.load());
 	printf("Accept TPS : %d\n", tps_accept);
 	printf("MessageQ   : %d\n", messageQueue_.Size());
 	printf("Recv   TPS : %d\n", tps_recv);
 	printf("Send   TPS : %d\n\n", tps_send);
 
 	printf("Packet  Pool : %d\n", packetPool_.Capacity());
-	printf("Message Pool : %d\n", messagePool_.Capacity());
+	printf("Message Pool : %d\n\n", messagePool_.Capacity());
 }

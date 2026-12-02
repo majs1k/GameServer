@@ -8,7 +8,6 @@ namespace PacketGenerator
         public static string proxyHeader =
 @"#pragma once
 #include <vector>
-#include ""../Utils/Packet.h""
 
 class NetServer;
 
@@ -44,6 +43,7 @@ void RpcProxy::{0}(uint64_t sessionId{1})
         public static string proxyCppHeader =
 @"#include ""../Network/NetServer.h""
 #include ""RpcProxy.h""
+#include ""../Utils/Packet.h""
 ";
 
         public static string funcParam =
@@ -115,9 +115,9 @@ bool RpcStub::{0}(uint64_t sessionId{1})
 
         public static string dispatcherHeader =
 @"#pragma once
-#include ""../Utils/Packet.h""
 
 class RpcStub;
+class Packet;
 
 class RpcDispatcher
 {{
@@ -132,6 +132,7 @@ public:
         public static string dispatcherCppHeader =
 @"#include ""RpcDispatcher.h""
 #include ""RpcStub.h""
+#include ""../Utils/Packet.h""
 ";
 
         public static string dispatcherCppDispatchPacket =

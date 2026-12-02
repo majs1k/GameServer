@@ -1,5 +1,6 @@
 #include "RpcDispatcher.h"
 #include "RpcStub.h"
+#include "../Utils/Packet.h"
 
 
 bool RpcDispatcher::DispatchPacket(uint64_t sessionId, Packet* packet, unsigned short type)

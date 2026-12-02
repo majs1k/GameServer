@@ -5,509 +5,211 @@
 #include <Windows.h>
 
 
-void NetServer::RecvPost(Session* session)
+// 락을 사용하는 버전에서는 closesocket() 호출
+bool NetServer::Disconnect(uint64_t sessionId)
 {
-	ZeroMemory(&session->recvOverlapped_.overlapped_, sizeof(WSAOVERLAPPED));
+	Session* session = sessions_[GetSessionIndex(sessionId)];
 
-	WSABUF wsaBuf[2];
-	DWORD flags = 0;
-	int bufferCount = 1;
-
-	wsaBuf[0].buf = session->recvQueue_.GetRearBufferPtr();
-	wsaBuf[0].len = session->recvQueue_.DirectEnqueueSize();
-
-	if (session->recvQueue_.FreeSize() != session->recvQueue_.DirectEnqueueSize())
+	// 세션 보장용 카운트 증가
+	while (1)
 	{
-		wsaBuf[1].buf = session->recvQueue_.GetBufferPtr();
-		wsaBuf[1].len = session->recvQueue_.FreeSize() - session->recvQueue_.DirectEnqueueSize();
+		int count = session->ioCount_;
 
-		bufferCount = 2;
+		if (count & RELEASE_MASK)
+			return false;
+
+		if (InterlockedCompareExchange(&session->ioCount_, count + 1, count) == count)
+			break;
 	}
 
-	int retval = WSARecv(session->socket_, wsaBuf, bufferCount, nullptr, &flags, (WSAOVERLAPPED*)&session->recvOverlapped_, NULL);
-
-	if (retval == SOCKET_ERROR)
+	// 새로운 세션으로 잘못 얻었다면
+	if (session->sessionId_ != sessionId)
 	{
-		int error = WSAGetLastError();
-
-		if (error == ERROR_IO_PENDING)
-			return;
-
-		// 10053 shutdown 시 알수 없는 이유로  매우 적은 확률로 이 에러가 발생
-		if (error == WSAECONNRESET || error == WSAESHUTDOWN || error == WSAECONNABORTED)
-		{
-			ReleaseSession(session);
-			return;
-		}
-
-		// 10038 내가 연결을 끊었을때 (closesocket)
-		// 세션 정리때 소켓을 닫는 구조라 이 에러가 정상적인 상황에선 불가능
-		if (error == WSAENOTSOCK)
-		{
-			__debugbreak();
-			ReleaseSession(session);
-			return;
-		}
-
-		LOG("NETWORK", ELOG::ERROR_LEVEL, "WSARecv() error=%d / id=0x%016llx", error, session->sessionId_);
-		__debugbreak();
+		// 새로운 세션의 카운트 감소
 		ReleaseSession(session);
+		return false;
+	}
+
+	count_disconnect_++;
+	InterlockedExchange(&session->disconnectFlag_, 1);
+	CancelIoEx(reinterpret_cast<HANDLE>(session->socket_), nullptr);
+
+	// shutdown은 서버에서 절대 사용하지 않음. FIN을 보내는 행위는 절대 금지
+	//shutdown(session->socket_, SD_BOTH);
+
+	//LOG("NETWORK", ELOG::SYSTEM_LEVEL, "session disconn / id=0x%016llx / so=0x%016llx", session->sessionId_, session->socket_);
+	// 세션 보장용 카운트 감소
+	ReleaseSession(session);
+	return true;
+}
+
+bool NetServer::SendPacket(uint64_t sessionId, Packet* packet)
+{
+	if (packet == nullptr)
+		__debugbreak();
+
+	Session* session = sessions_[GetSessionIndex(sessionId)];
+
+	// 세션 보장용 카운트 증가
+	while (1)
+	{
+		// 스택으로 사용
+		int count = session->ioCount_;
+
+		if (count & RELEASE_MASK)
+			return false;
+
+		if (InterlockedCompareExchange(&session->ioCount_, count + 1, count) == count)
+			break;
+	}
+
+	// 새로운 세션으로 잘못 얻었다면
+	if (session->sessionId_ != sessionId)
+	{
+		// 세션 보장용 카운트 감소
+		ReleaseSession(session);
+		return false;
+	}
+
+	if (!packet->IsEncoding())
+	{
+		// HACK: 헤더 변경시 수정
+		packet->SetNetHeader();
+		packet->Encoding();
+	}
+
+	if (session->sendQueue_.Size() >= SEND_SIZE)
+	{
+		Disconnect(sessionId);
+		// 세션 보장용 카운트 감소
+		ReleaseSession(session);
+		return false;
+	}
+
+	/// char* 링버퍼 용도
+	//session->sendQueue_.Enqueue(packet->GetBufferPtr(), packet->TotalUseSize());
+	//delete packet;
+
+	/// Packet* 링버퍼 용도
+	packet->AddRef();
+	session->sendQueue_.Enqueue(packet);
+
+	tps_send_++;
+
+	/// 기존 방식
+	//SendPost(session);
+
+	/// Send Thread 전달
+	InterlockedIncrement(&session->ioCount_);
+	PostQueuedCompletionStatus(iocp_, 0, (ULONG_PTR)session, nullptr);
+
+	// 세션 보장용 카운트 감소
+	ReleaseSession(session);
+	return true;
+}
+
+void NetServer::SchedulerThread(NetServer* server)
+{
+	int64_t cnt = 0;
+
+	while (!server->shutdown_)
+	{
+		if (cnt % 20 == 0)
+		{
+			server->CheckIdleTimeout();
+		}
+
+		server->Monitoring();
+
+		server->CheckInitialTimeout();
+
+		cnt++;
+
+		Sleep(1'000);
 	}
 }
 
-void NetServer::CompleteRecv(Session* session, int numOfBytes)
+void NetServer::CheckInitialTimeout()
 {
-	/// 추가
-	session->lastRecvTime_ = GetTickCount64();
-
-	session->recvQueue_.MoveRear(numOfBytes);
-
-	if (session->recvQueue_.IsFull())
+	for (auto& session : sessions_)
 	{
-		//LOG("NETWORK", ELOG::ERROR_LEVEL, "recvQ full / id=0x%016llx", session->sessionId_);
-		ReleaseSession(session);
-		return;
-	}
+		if (session->ioCount_ == 0)
+			continue;
 
-	while (1)
-	{
-		int useSize = session->recvQueue_.UseSize();
+		bool releasePending = false;
+		// 세션 보장용 카운트 증가
+		while (1)
+		{
+			int count = session->ioCount_;
 
-		///헤더 변경시 수정//////////////////////////////////////////////////////////////////////////////////////
-		NET_HEADER header;
+			if (count & RELEASE_MASK)
+			{
+				releasePending = true;
+				break;
+			}
 
-		if (useSize < sizeof(header))
+			if (InterlockedCompareExchange(&session->ioCount_, count + 1, count) == count)
+				break;
+		}
+
+		if (releasePending == true)
+			continue;
+
+		if (session->lastRecvTime_ != 0)
 			break;
 
-		session->recvQueue_.Peek((char*)&header, sizeof(header));
+		int64_t timeDiff = GetTickCount64() - session->acceptTime_;
 
-		/// 헤더 코드 확인
-		if (header.code_ != NET_CODE)
+		if (timeDiff > INITIAL_TIMEOUT_MS)
 		{
-			//LOG("NETWORK", ELOG::ERROR_LEVEL, "recv code error / id=0x%016llx", session->sessionId_);
-			ReleaseSession(session);
-			return;
-		}
-
-		int bodySize = header.size_;
-
-		if (bodySize < 0 || PACKET_MAX_SIZE < bodySize)
-		{
-			//LOG("NETWORK", ELOG::ERROR_LEVEL, "recv body size error / id=0x%016llx", session->sessionId_);
-			ReleaseSession(session);
-			return;
-		}
-
-		if (useSize < sizeof(header) + bodySize)
-			break;
-
-		//Packet* packet = new Packet();
-		Packet* packet = packetPool_.Alloc();
-		packet->Initialize(sizeof(header));
-
-		// 헤더 + 바디 전부 디큐
-		session->recvQueue_.Dequeue(packet->GetHeaderPtr(), sizeof(header) + bodySize);
-
-		// 메세지 사이즈만큼 무브
-		packet->MoveWritePos(bodySize);
-
-		/// 디코딩
-		packet->Decoding();
-
-		if (!packet->IsValidChecksum())
-		{
-			//LOG("NETWORK", ELOG::ERROR_LEVEL, "recv checksum error / id=0x%016llx", session->sessionId_);
-			ReleaseSession(session);
-			packet->Free();
-			return;
-		}
-
-		tps_recv_++;
-
-		unsigned short type;
-		*packet >> type;
-
-		/// 1
-		//OnRecv(session->sessionId_, packet);
-
-		/// 2
-		//Message* message = messagePool_.Alloc();
-		//message->Initialize(session->sessionId_, packet, NETWORK_PACKET_PROTOCOL, type);
-		//packet->AddRef();
-
-		//messageQueue_.Enqueue(message);
-
-		/// 3
-		//ProcessPacket(session->sessionId_, packet, NETWORK_PACKET_PROTOCOL, type);
-
-		/// 4
-		bool success;
-
-		tps_logic_++;
-		success = dispatcher_.DispatchPacket(session->sessionId_, packet, type);
-		
-		if (!success)
-		{
+			count_timeout_++;
 			Disconnect(session->sessionId_);
 		}
 
-		packet->Free();
-	}
-
-	InterlockedIncrement(&session->ioCount_);
-	RecvPost(session);
-	ReleaseSession(session);
-}
-
-
-//void NetServer::RecvPost(Session* session)
-//{
-//	ZeroMemory(&session->recvOverlapped_.overlapped_, sizeof(WSAOVERLAPPED));
-//
-//	WSABUF wsaBuf;
-//	DWORD flags = 0;
-//
-//	wsaBuf.buf = session->recvPacket_->GetRearBufferPtr();
-//	wsaBuf.len = session->recvPacket_->FreeSize();
-//
-//	int retval = WSARecv(session->socket_, &wsaBuf, 1, nullptr, &flags, (WSAOVERLAPPED*)&session->recvOverlapped_, NULL);
-//
-//	if (retval == SOCKET_ERROR)
-//	{
-//		int error = WSAGetLastError();
-//
-//		if (error == ERROR_IO_PENDING)
-//			return;
-//
-//		if (error == WSAECONNRESET || error == WSAESHUTDOWN)
-//		{
-//			ReleaseSession(session);
-//			return;
-//		}
-//
-//		// 10038 내가 연결을 끊었을때 (closesocket)
-//		// 세션 정리때 소켓을 닫는 구조라 이 에러가 정상적인 상황에선 불가능
-//		if (error == WSAENOTSOCK)
-//		{
-//			__debugbreak();
-//			ReleaseSession(session);
-//			return;
-//		}
-//
-//		// 정확한 원인은 모르나 내쪽에서 소켓 닫았을 확률 높은 것 같음
-//		if (error == WSAECONNABORTED)
-//		{
-//			ReleaseSession(session);
-//			return;
-//		}
-//
-//		LOG("NETWORK", ELOG::ERROR_LEVEL, "WSARecv() error=%d / id=0x%016llx", error, session->sessionId_);
-//		__debugbreak();
-//		ReleaseSession(session);
-//	}
-//}
-//
-//void NetServer::CompleteRecv(Session* session, int numOfBytes)
-//{
-// 	/// 추가
-//	session->lastRecvTime_ = GetTickCount64();
-// 
-//	int useSize = session->recvPacket_->UseSize();
-//	int processedBytes = 0;
-//	int totalBytes = numOfBytes + useSize;
-//	int remainBytes = totalBytes;
-//	int headerSize = sizeof(NET_HEADER);
-//	bool completeFirstLoop = false;
-//
-//	if (totalBytes >= PACKET_CAPACITY)
-//	{
-//		LOG("NETWORK", ELOG::ERROR_LEVEL, "recvQueue full");
-//		ReleaseSession(session);
-//		return;
-//	}
-//
-//	session->recvPacket_->MoveWritePos(-useSize);
-//
-//	while (1)
-//	{
-//		if (remainBytes < headerSize)
-//			break;
-//
-//		/// 헤더 코드 확인
-//		unsigned char code = reinterpret_cast<NET_HEADER*>(session->recvPacket_->GetHeaderPtr() + processedBytes)->code_;
-//
-//		if (code != NET_CODE)
-//		{
-//			LOG("NETWORK", ELOG::ERROR_LEVEL, "recv code error / id=0x%016llx", session->sessionId_);
-//			ReleaseSession(session);
-//			return;
-//		}
-//
-//		int bodySize = reinterpret_cast<NET_HEADER*>(session->recvPacket_->GetHeaderPtr() + processedBytes)->size_;
-//
-//		if (bodySize < 0)
-//		{
-//			LOG("NETWORK", ELOG::ERROR_LEVEL, "recv body size error / id=0x%016llx", session->sessionId_);
-//			ReleaseSession(session);
-//			return;
-//		}
-//
-//		if (remainBytes - headerSize < bodySize)
-//			break;
-//
-//		if (!completeFirstLoop)
-//		{
-//			session->recvPacket_->MoveWritePos(headerSize + bodySize);
-//			session->recvPacket_->MoveReadPos(headerSize);
-//
-//			/// 디코딩
-//			session->recvPacket_->Decoding();
-//
-//			if (!session->recvPacket_->IsValidChecksum())
-//			{
-//				LOG("NETWORK", ELOG::ERROR_LEVEL, "recv checksum error / id=0x%016llx", session->sessionId_);
-//				ReleaseSession(session);
-//				return;
-//			}
-//
-//			processedBytes += (headerSize + bodySize);
-//			remainBytes = totalBytes - processedBytes;
-//
-//			++tps_recv_;
-//			OnRecv(session->sessionId_, session->recvPacket_);
-//
-//			completeFirstLoop = true;
-//
-//			// 테스트용
-//			//break;
-//		}
-//		else
-//		{
-//			Packet* packet = packetPool_.Alloc();
-//			packet->Clear(headerSize);
-//
-//			packet->Write(session->recvPacket_->GetHeaderPtr() + processedBytes, headerSize + bodySize);
-//			packet->MoveReadPos(headerSize);
-//
-//			/// 디코딩
-//			packet->Decoding();
-//
-//			if (!packet->IsValidChecksum())
-//			{
-//				LOG("NETWORK", ELOG::ERROR_LEVEL, "recv checksum error / id=0x%016llx", session->sessionId_);
-//				ReleaseSession(session);
-//
-//				packet->Free();
-//				return;
-//			}
-//
-//			processedBytes += (headerSize + bodySize);
-//			remainBytes = totalBytes - processedBytes;
-//
-//			++tps_recv_;
-//			OnRecv(session->sessionId_, packet);
-//
-//			packet->Free();
-//		}
-//	}
-//
-//	/// TODO: 삭제
-//	//while (1)
-//	//{
-//	//	if (remainBytes < headerSize)
-//	//		break;
-//
-//	//	NET_HEADER* header = reinterpret_cast<NET_HEADER*>(session->recvPacket_->GetHeaderPtr() + processedBytes);
-//
-//	//	if (header->code_ != NET_CODE)
-//	//	{
-//	//		ReleaseSession(session);
-//	//		return;
-//	//	}
-//
-//	//	int bodySize = header->size_;
-//
-//	//	if (bodySize < 0)
-//	//	{
-//	//		ReleaseSession(session);
-//	//		return;
-//	//	}
-//
-//	//	if (remainBytes - headerSize < bodySize)
-//	//		break;
-//
-//	//	int packetSize = headerSize + bodySize;
-//
-//
-//	//	Packet* packet = packetPool_.Alloc();
-//	//	packet->Clear(headerSize);
-//
-//	//	packet->Write(session->recvPacket_->GetHeaderPtr() + processedBytes, packetSize);
-//	//	packet->MoveReadPos(headerSize);
-//
-//	//	packet->Decoding();
-//
-//	//	if (!packet->IsValidChecksum())
-//	//	{
-//	//		ReleaseSession(session);
-//	//		packet->Free();
-//	//		return;
-//	//	}
-//
-//	//	processedBytes += packetSize;
-//	//	remainBytes = totalBytes - processedBytes;
-//
-//	//	++tps_recv_;
-//
-//	//	OnRecv(session->sessionId_, packet);
-//
-//	//	packet->Free();
-//	//}
-//
-//
-//	Packet* newPacket = packetPool_.Alloc();
-//	newPacket->Clear(headerSize);
-//
-//	if (remainBytes > 0)
-//	{
-//		newPacket->Write(session->recvPacket_->GetHeaderPtr() + processedBytes, remainBytes);
-//	}
-//
-//	session->recvPacket_->Free();
-//	session->recvPacket_ = newPacket;
-//
-//	// WSARecv() 이전에 호출
-//	InterlockedIncrement(&session->ioCount_);
-//	RecvPost(session);
-//	ReleaseSession(session);
-//}
-
-
-#define MAX_WSABUF 100
-
-void NetServer::SendPost(Session* session)
-{
-	if (InterlockedExchange(&session->sendPending_, 1) == 1)
-		return;
-
-	ZeroMemory(&session->sendOverlapped_.overlapped_, sizeof(WSAOVERLAPPED));
-
-	//int count = min(session->sendQueue_.UseSize(), MAX_WSABUF);
-	int count = min(session->sendQueue_.Size(), MAX_WSABUF);
-
-	if (count <= 0)
-	{
-		InterlockedExchange(&session->sendPending_, 0);
-		return;
-	}
-
-	WSABUF wsaBuf[MAX_WSABUF];
-
-	for (int i = 0; i < count; i++)
-	{
-		Packet* packet;
-
-		session->sendQueue_.Dequeue(packet);
-
-		wsaBuf[i].buf = packet->GetHeaderPtr();
-		wsaBuf[i].len = packet->GetHeaderSize() + packet->UseSize();
-
-		session->sendPostQueue_.push(packet);
-	}
-
-	InterlockedIncrement(&session->ioCount_);
-	int retval = WSASend(session->socket_, wsaBuf, count, nullptr, 0, (WSAOVERLAPPED*)&(session->sendOverlapped_), NULL);
-
-	if (retval == SOCKET_ERROR)
-	{
-		int error = WSAGetLastError();
-
-		if (error == ERROR_IO_PENDING)
-			return;
-
-		// 10022 shutdown 시 알수 없는 이유로  매우 적은 확률로 이 에러가 발생
-		if (error == WSAECONNRESET || error == WSAESHUTDOWN || error == WSAECONNABORTED || error == WSAEINVAL)
-		{
-			ReleaseSession(session);
-			return;
-		}
-
-		// 10038 내가 연결을 끊었을때 (closesocket)
-		// 세션 정리때 소켓을 닫는 구조라 이 에러가 정상적인 상황에선 불가능
-		if (error == WSAENOTSOCK)
-		{
-			__debugbreak();
-			ReleaseSession(session);
-			return;
-		}
-
-		LOG("NETWORK", ELOG::ERROR_LEVEL, "WSASend() error=%d / id=0x%016llx", error, session->sessionId_);
-		__debugbreak();
+		// 세션 보장용 카운트 감소
 		ReleaseSession(session);
-		return;
 	}
 }
 
-void NetServer::CompleteSend(Session* session, int numOfBytes)
+void NetServer::CheckIdleTimeout()
 {
-	while (1)
+	for (auto& session : sessions_)
 	{
-		if (session->sendPostQueue_.empty())
+		if (session->ioCount_ == 0)
+			continue;
+
+		bool releasePending = false;
+		// 세션 보장용 카운트 증가
+		while (1)
+		{
+			int count = session->ioCount_;
+
+			if (count & RELEASE_MASK)
+			{
+				releasePending = true;
+				break;
+			}
+
+			if (InterlockedCompareExchange(&session->ioCount_, count + 1, count) == count)
+				break;
+		}
+
+		if (releasePending == true)
+			continue;
+
+		if (session->lastRecvTime_ == 0)
 			break;
 
-		Packet* packet = session->sendPostQueue_.front();
-		session->sendPostQueue_.pop();
-		packet->Free();
-	}
+		int64_t timeDiff = GetTickCount64() - session->lastRecvTime_;
 
-	InterlockedExchange(&session->sendPending_, 0);
+		if (timeDiff > IDLE_TIMEOUT_MS)
+		{
+			count_timeout_++;
+			Disconnect(session->sessionId_);
+		}
 
-	//int size = session->sendQueue_.UseSize();
-	int size = session->sendQueue_.Size();
-
-	if (size > 0)
-	{
-		SendPost(session);
-	}
-
-	ReleaseSession(session);
-}
-
-void NetServer::ReleaseSession(Session* session)
-{
-	if (InterlockedDecrement(&session->ioCount_) == 0)
-	{
-		if (InterlockedCompareExchange(&session->ioCount_, RELEASE_MASK, 0) != 0)
-			return;
-
-		/// TODO: 디버깅
-		//{
-		//	std::lock_guard<std::mutex> lock(debuggingLock_);
-
-		//	auto it = debuggingMap_.find(session->sessionId_);
-
-		//	if (it == debuggingMap_.end())
-		//	{
-		//		__debugbreak();
-		//	}
-
-		//	debuggingMap_.erase(it);
-		//}
-
-		// 컨텐츠에 세션 종료를 알림
-		OnRelease(session->sessionId_);
-		session->Clear();
-		sessionCount_--;
-		//LOG("NETWORK", ELOG::SYSTEM_LEVEL, "session release / id=0x%016llx / so=0x%016llx", session->sessionId_, session->socket_);
-
-		/// accept 스레드 사용 시
-		closesocket(session->socket_);
-
-		int index = GetSessionIndex(session->sessionId_);
-		sessionIndexPool_.Push(index);
-
-		/// AcceptEx() 사용 시
-		//AcceptPost(session);
+		// 세션 보장용 카운트 감소
+		ReleaseSession(session);
 	}
 }
 
@@ -520,3 +222,64 @@ int NetServer::GetSessionIndex(uint64_t sessionId)
 {
 	return static_cast<int>((sessionId & SESSION_INDEX_MASK) >> SESSION_INDEX_SHIFT);
 }
+
+std::string NetServer::GetSessionIp(uint64_t sessionId)
+{
+	Session* session = sessions_[GetSessionIndex(sessionId)];
+	return session->ip_;
+}
+
+//void NetServer::ContentsThread(NetServer* server)
+//{
+//	while (!server->shutdown_)
+//	{
+//		server->ProcessMessageQueue();
+//	}
+//}
+//
+//void NetServer::ProcessMessageQueue()
+//{
+//	while (1)
+//	{
+//		Message* message;
+//		bool ret = messageQueue_.Dequeue(message);
+//
+//		if (ret == false)
+//			break;
+//
+//		uint64_t sessionId = message->sessionId_;
+//		Packet* packet = message->packet_;
+//		ushort protocol = message->protocol_;
+//		ushort type = message->type_;
+//
+//
+//		ProcessPacket(sessionId, packet, protocol, type);
+//
+//		if (packet != nullptr)
+//		{
+//			packet->Free();
+//		}
+//
+//		messagePool_.Free(message);
+//	}
+//}
+//
+//void NetServer::ProcessPacket(uint64_t sessionId, Packet* packet, ushort protocol, ushort type)
+//{
+//	bool success;
+//
+//	if (protocol == NETWORK_PACKET_PROTOCOL)
+//	{
+//		tps_network_++;
+//		success = dispatcher_.DispatchPacket(sessionId, packet, type);
+//	}
+//	else
+//	{
+//		success = OnRecvPacket(sessionId, packet, protocol);
+//	}
+//
+//	if (!success)
+//	{
+//		Disconnect(sessionId);
+//	}
+//}
