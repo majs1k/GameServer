@@ -452,8 +452,8 @@ void LanServer::ReleaseSession(Session* session)
 
 		session->sessionLock_.unlock();
 
-		// 컨텐츠에 세션 종료를 알림
-		OnRelease(session->sessionId_);
+		uint64_t sessionId = session->sessionId_;
+
 		session->Clear();
 		sessionCount_--;
 		//LOG("NETWORK", ELOG::SYSTEM_LEVEL, "session release / id=0x%016llx / so=0x%016llx", session->sessionId_, session->socket_);
@@ -464,5 +464,8 @@ void LanServer::ReleaseSession(Session* session)
 
 		/// AcceptEx() 사용 시
 		//AcceptPost(session);
+
+		// 컨텐츠에 세션 종료를 알림
+		OnRelease(sessionId);
 	}
 }

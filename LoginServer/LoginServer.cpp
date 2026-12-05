@@ -6,8 +6,8 @@
 
 LoginServer::LoginServer()
 {
-	proxy_.owner_ = this;
-	dispatcher_.stub_ = this;
+	g_Proxy.owner_ = this;
+	g_Dispatcher.stub_ = this;
 
 	CreateTable();
 }

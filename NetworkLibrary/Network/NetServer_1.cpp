@@ -41,6 +41,8 @@ void NetServer::Session::Initialize(uint64_t sessionId, std::string& ip, int por
 	recvQueue_.Clear();
 	disconnectFlag_ = 0;
 
+	group_ = nullptr;
+
 	//Packet* packet = packetPool_.Alloc();
 	//packet->Clear(sizeof(NET_HEADER));
 	//recvPacket_ = packet;
@@ -221,13 +223,6 @@ void NetServer::Stop()
 		CloseHandle(workerThreads_[i]);
 	}
 
-	/// TODO: 삭제
-	// 세션맵 정리
-	//for (auto& session : sessionMap_)
-	//{
-	//	delete session.second;
-	//}
-
 	for (int i = 0; i < sessionMax_; i++)
 	{
 		delete sessions_[i];
@@ -310,6 +305,18 @@ void NetServer::CompleteAccept(SOCKET socket)
 	CreateIoCompletionPort((HANDLE)socket, iocp_, (ULONG_PTR)session, 0);
 	sessionCount_++;
 	OnAccept(session->sessionId_);
+
+	Group* group = session->group_;
+
+	if (group)
+	{
+		group->Lock();
+
+		group->OnGroupJoin(sessionId);
+
+		group->Unlock();
+	}
+
 	RecvPost(session);
 }
 
@@ -421,7 +428,7 @@ void NetServer::WorkerFunc()
 				}
 
 				// 995 overlapped io 중단
-				// CancelIoEx() 호출시 등록된 io 취소되면선 반환
+				// CancelIoEx() 호출시 등록된 io 취소되면서 반환
 				if (error == WSA_OPERATION_ABORTED)
 				{
 					ReleaseSession(session);
@@ -429,7 +436,7 @@ void NetServer::WorkerFunc()
 				}
 
 				// 1236 내가 연결을 끊었을때
-				// 세션 정리때 closesocket을 하므로 지금 구조에선 shutdown 호출시만 발생 가능
+				// 세션 정리때 closesocketㅎ하는 구조라 shutdown 호출시만 발생 가능
 				//if (error == ERROR_CONNECTION_ABORTED)
 				//{
 				//	ReleaseSession(session);
@@ -437,11 +444,12 @@ void NetServer::WorkerFunc()
 				//}
 
 				// 121 tcp 재전송 최대 횟수 초과시
-				//if (error == ERROR_SEM_TIMEOUT)
-				//{
-				//	ReleaseSession(session);
-				//	continue;
-				//}
+				// 내가 송신중에 상대가 보낸 rst가 유실되면 계속 재전송하다 발생 가능
+				if (error == ERROR_SEM_TIMEOUT)
+				{
+					ReleaseSession(session);
+					continue;
+				}
 
 				LOG("NETWORK", ELOG::ERROR_LEVEL, "recv thread GQCS() error=%d / id=0x%016llx", error, session->sessionId_);
 				__debugbreak();

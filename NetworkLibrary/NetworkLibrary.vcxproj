@@ -141,6 +141,7 @@
     <ClInclude Include="Utils\CommonUtility.h" />
     <ClInclude Include="Utils\ConfigLoader.h" />
     <ClInclude Include="Utils\CrashDump.h" />
+    <ClInclude Include="Utils\Group.h" />
     <ClInclude Include="Utils\LockFreeNode.h" />
     <ClInclude Include="Utils\LockFreeQueue.h" />
     <ClInclude Include="Utils\LockFreeStack.h" />

@@ -48,7 +48,7 @@ bool LoginServer::CS_ReqLogin(uint64_t sessionId, int64_t userId, SessionKey& se
 	/// 조회 결과 없음
 	if (!query.result->next())
 	{
-		proxy_.SC_ResLogin(sessionId, 0, en_PACKET_CS_LOGIN_RES_LOGIN::dfLOGIN_STATUS_FAIL, email, nickname,
+		g_Proxy.SC_ResLogin(sessionId, 0, en_PACKET_CS_LOGIN_RES_LOGIN::dfLOGIN_STATUS_FAIL, email, nickname,
 			gameServerIpAddress, gameServerPort, chatServerIpAddress, chatServerPort);
 		return true;
 	}
@@ -62,7 +62,7 @@ bool LoginServer::CS_ReqLogin(uint64_t sessionId, int64_t userId, SessionKey& se
 	//	/// 접속 세션 삭제
 	//	//redis->Del("session:" + std::to_string(userId));
 
-	//	proxy_.SC_ResLogin(sessionId, 0, en_PACKET_CS_LOGIN_RES_LOGIN::dfLOGIN_STATUS_GAME, email, nickname,
+	//	g_Proxy.SC_ResLogin(sessionId, 0, en_PACKET_CS_LOGIN_RES_LOGIN::dfLOGIN_STATUS_GAME, email, nickname,
 	//		gameServerIpAddress, gameServerPort, chatServerIpAddress, chatServerPort);
 
 	//	/// + 게임 서버로 알림
@@ -83,7 +83,7 @@ bool LoginServer::CS_ReqLogin(uint64_t sessionId, int64_t userId, SessionKey& se
 
 	/// lvalue가 와야함
 	/// 로그인 응답
-	proxy_.SC_ResLogin(sessionId, userId, (unsigned char)en_PACKET_CS_LOGIN_RES_LOGIN::dfLOGIN_STATUS_OK, email, nickname,
+	g_Proxy.SC_ResLogin(sessionId, userId, (unsigned char)en_PACKET_CS_LOGIN_RES_LOGIN::dfLOGIN_STATUS_OK, email, nickname,
 		gameServerIpAddress, gameServerPort, chatServerIpAddress, chatServerPort);
 
 	count_loginWait_--;

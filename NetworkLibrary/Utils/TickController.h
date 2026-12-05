@@ -12,13 +12,12 @@
 #pragma once
 #pragma comment(lib, "winmm.lib")
 #include <iostream>
-#include "Singleton.h"
 #include <Windows.h>
 
 #define TARGET_FPS				 50
 
 
-class TickController : public Singleton<TickController>
+class TickController
 {
 public:
 
@@ -89,3 +88,5 @@ private:
 	int curFps_;
 	int frameCount_;
 };
+
+inline TickController g_TickController;

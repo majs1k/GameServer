@@ -438,11 +438,14 @@ void LanClient::ReleaseSession(Session* session)
 {
 	if (InterlockedDecrement(&session->ioCount_) == 0)
 	{
-		// 컨텐츠에 세션 종료를 알림
-		OnRelease(session->sessionId_);
+		uint64_t sessionId = session->sessionId_;
+
 		session->Clear();
 
 		closesocket(session->socket_);
 		delete session;
+
+		// 컨텐츠에 세션 종료를 알림
+		OnRelease(sessionId);
 	}
 }

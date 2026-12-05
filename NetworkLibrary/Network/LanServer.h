@@ -144,11 +144,11 @@ private:
 	constexpr static int SESSION_INDEX_SHIFT = 48;
 	constexpr static int RELEASE_MASK = 0x00010000;
 
-	constexpr static int INITIAL_TIMEOUT_MS = 2'000;
-	constexpr static int IDLE_TIMEOUT_MS = 40'000;
+	constexpr static int ACCEPT_TIMEOUT_MS = 2'000;
+	constexpr static int RECV_TIMEOUT_MS = 40'000;
 
-	void CheckInitialTimeout();
-	void CheckIdleTimeout();
+	void CheckAcceptTimeout();
+	void CheckRecvTimeout();
 
 protected:
 
@@ -176,10 +176,6 @@ private:
 	void CompleteSend(Session* session, int numOfBytes);
 	void ReleaseSession(Session* session);
 
-protected:
-
-	RpcDispatcher dispatcher_;
-
 	// ============================================================================
 	// Scheduler
 	// ============================================================================
@@ -200,64 +196,7 @@ protected:
 	std::atomic<int> tps_send_ = 0;
 	std::atomic<int> count_accept_ = 0;
 	std::atomic<int> count_disconnect_ = 0;
-	std::atomic<int> count_timeout_ = 0;
+	std::atomic<int> count_accept_timeout_ = 0;
+	std::atomic<int> count_recv_timeout_ = 0;
 	std::atomic<int> count_worker_ = 0;
-
-	std::atomic<int> tps_contents_ = 0;
-	std::atomic<int> tps_dbread_ = 0;
-	std::atomic<int> tps_dbwrite_ = 0;
-
-	// ============================================================================
-	// MySQL
-	// ============================================================================
-protected:
-
-	MySQLTls mysql_;
-	RedisTls redis_;
-
-	// ===================================================================================== //
-	// Message
-	// ===================================================================================== //
-protected:
-
-	//struct Message
-	//{
-	//	uint64_t sessionId_;
-	//	Packet* packet_;
-	//	unsigned short protocol_;
-	//	unsigned short type_;
-
-	//	void Initialize(uint64_t sessionId, Packet* packet, unsigned short protocol, unsigned short type = 0)
-	//	{
-	//		sessionId_ = sessionId;
-	//		packet_ = packet;
-	//		protocol_ = protocol;
-	//		type_ = type;
-	//	}
-	//};
-
-	//void ProcessMessageQueue();
-	//void ProcessPacket(uint64_t sessionId, Packet* packet, ushort protocol, ushort type = 0);
-	//virtual bool OnRecvPacket(uint64_t sessionId, Packet* packet, ushort protocol) = 0;
-
-	//MemoryPoolTls<Message> messagePool_;
-	//LockFreeQueue<Message*> messageQueue_;
-
-	//constexpr static ushort NETWORK_PACKET_PROTOCOL = 0;
-
-
-	// ============================================================================
-	// Debugging
-	// ============================================================================
-public:
-
-	/// 채팅 서버 더미에서 attack 안 켰을때 연결 종료 전 = 메세지 도착으로 확인 가능
-	//std::unordered_map<uint64_t, int> debuggingMap_;
-	//std::mutex debuggingLock_;
-
-	/// 로그 사용 시 동기화 문제 추적 안될 때
-	//LockStack<int> debugIndexPool_;
-	//inline static std::atomic<int> testcount = 0;
-	//// playerId -> sessionId
-	//std::map<int64_t, uint64_t> testset;
 };

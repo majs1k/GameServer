@@ -39,8 +39,6 @@ private:
 
 	bool CS_ReqLogin(uint64_t sessionId, int64_t userId, SessionKey& sessionKey) override;
 
-	RpcProxy proxy_;
-
 	std::atomic<int> count_loginWait_;
 
 	// ===================================================================================== //

@@ -46,7 +46,6 @@ bool LanServer::SendPacket(uint64_t sessionId, Packet* packet)
 		
 		session = it->second;
 
-		/// TODO: lock_guard 사용방법?
 		session->sessionLock_.lock();
 	}
 
@@ -55,9 +54,9 @@ bool LanServer::SendPacket(uint64_t sessionId, Packet* packet)
 
 	if (session->sendQueue_.size() >= SEND_SIZE)
 	{
-		Disconnect(sessionId);
-
 		session->sessionLock_.unlock();
+
+		Disconnect(sessionId);
 
 		return false;
 	}
@@ -72,10 +71,8 @@ bool LanServer::SendPacket(uint64_t sessionId, Packet* packet)
 
 	tps_send_++;
 
-	/// 기존 방식
 	//SendPost(session);
 
-	/// Send Thread 전달
 	InterlockedIncrement(&session->ioCount_);
 	PostQueuedCompletionStatus(iocp_, 0, (ULONG_PTR)session, nullptr);
 
@@ -92,12 +89,12 @@ void LanServer::SchedulerThread(LanServer* server)
 	{
 		if (cnt % 20 == 0)
 		{
-			server->CheckIdleTimeout();
+			server->CheckRecvTimeout();
 		}
 
 		server->Monitoring();
 
-		server->CheckInitialTimeout();
+		server->CheckAcceptTimeout();
 
 		cnt++;
 
@@ -105,68 +102,40 @@ void LanServer::SchedulerThread(LanServer* server)
 	}
 }
 
-void LanServer::CheckInitialTimeout()
+void LanServer::CheckAcceptTimeout()
 {
-	/// TODO: 세션 정보 복사?
+	std::vector<uint64_t> timeoutSessionIds;
 
-	for (auto& it : sessionMap_)
 	{
-		/// TODO: 문법?
-		Session* session = it.second;
+		std::lock_guard<std::recursive_mutex> lock(sessionMapLock_);
 
-		if (session->lastRecvTime_ != 0)
-			break;
-
-		int64_t timeDiff = GetTickCount64() - session->acceptTime_;
-
-		if (timeDiff > INITIAL_TIMEOUT_MS)
+		// 락 안걸고 순회 불가능
+		for (auto& pair : sessionMap_)
 		{
-			count_timeout_++;
-			Disconnect(session->sessionId_);
+			Session* session = pair.second;
+
+			if (session->lastRecvTime_ != 0)
+				continue;
+
+			int64_t timeDiff = GetTickCount64() - session->acceptTime_;
+
+			if (timeDiff > ACCEPT_TIMEOUT_MS)
+			{
+				count_timeout_++;
+				timeoutSessionIds.push_back(session->sessionId_);
+			}
 		}
+	}
+
+	for (auto& id : timeoutSessionIds)
+	{
+		Disconnect(id);
 	}
 }
 
-void LanServer::CheckIdleTimeout()
+void LanServer::CheckRecvTimeout()
 {
-	//for (auto& session : sessions_)
-	//{
-	//	if (session->ioCount_ == 0)
-	//		continue;
 
-	//	bool releasePending = false;
-	//	// 세션 보장용 카운트 증가
-	//	while (1)
-	//	{
-	//		int count = session->ioCount_;
-
-	//		if (count & RELEASE_MASK)
-	//		{
-	//			releasePending = true;
-	//			break;
-	//		}
-
-	//		if (InterlockedCompareExchange(&session->ioCount_, count + 1, count) == count)
-	//			break;
-	//	}
-
-	//	if (releasePending == true)
-	//		continue;
-
-	//	if (session->lastRecvTime_ == 0)
-	//		break;
-
-	//	int64_t timeDiff = GetTickCount64() - session->lastRecvTime_;
-
-	//	if (timeDiff > IDLE_TIMEOUT_MS)
-	//	{
-	//		count_timeout_++;
-	//		Disconnect(session->sessionId_);
-	//	}
-
-	//	// 세션 보장용 카운트 감소
-	//	ReleaseSession(session);
-	//}
 }
 
 uint64_t LanServer::GetSessionId(uint64_t sessionId)
@@ -178,58 +147,3 @@ int LanServer::GetSessionIndex(uint64_t sessionId)
 {
 	return static_cast<int>((sessionId & SESSION_INDEX_MASK) >> SESSION_INDEX_SHIFT);
 }
-
-//void LanServer::ContentsThread(LanServer* server)
-//{
-//	while (!server->shutdown_)
-//	{
-//		server->ProcessMessageQueue();
-//	}
-//}
-//
-//void LanServer::ProcessMessageQueue()
-//{
-//	while (1)
-//	{
-//		Message* message;
-//		bool ret = messageQueue_.Dequeue(message);
-//
-//		if (ret == false)
-//			break;
-//
-//		uint64_t sessionId = message->sessionId_;
-//		Packet* packet = message->packet_;
-//		ushort protocol = message->protocol_;
-//		ushort type = message->type_;
-//
-//
-//		ProcessPacket(sessionId, packet, protocol, type);
-//
-//		if (packet != nullptr)
-//		{
-//			packet->Free();
-//		}
-//
-//		messagePool_.Free(message);
-//	}
-//}
-//
-//void LanServer::ProcessPacket(uint64_t sessionId, Packet* packet, ushort protocol, ushort type)
-//{
-//	bool success;
-//
-//	if (protocol == NETWORK_PACKET_PROTOCOL)
-//	{
-//		tps_network_++;
-//		success = dispatcher_.DispatchPacket(sessionId, packet, type);
-//	}
-//	else
-//	{
-//		success = OnRecvPacket(sessionId, packet, protocol);
-//	}
-//
-//	if (!success)
-//	{
-//		Disconnect(sessionId);
-//	}
-//}

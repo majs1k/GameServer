@@ -21,14 +21,13 @@ private:
 		int64_t playerId_;
 		Email email_;
 		Nickname nickname_;
-		bool isLogin_;
+		bool isDisconnected_;
 		bool isInitSector_;
 		// 0 ~ 49
 		unsigned short sectorX_;
 		unsigned short sectorY_;
 
 		void Initialize(uint64_t sessionId, int64_t playerId, Email& email, Nickname& nickname);
-		//void Initialize(uint64_t sessionId);
 	};
 
 public:
@@ -52,7 +51,6 @@ private:
 	MemoryPool<Player> playerPool_;
 	std::unordered_map<uint64_t, Player*> sessionIdToPlayer_;
 	std::unordered_map<int64_t, Player*> playerMap_;
-	int playerCount_ = 0;
 
 	constexpr static int SECTOR_WIDTH = 50;
 	constexpr static int SECTOR_HEIGHT = 50;
@@ -61,10 +59,6 @@ private:
 
 	std::list<Player*> sector_[SECTOR_HEIGHT][SECTOR_WIDTH];
 
-	std::recursive_mutex contentsLock_;
-	std::recursive_mutex dbReadLock_;
-	std::recursive_mutex dbWriteLock_;
-
 	// ===================================================================================== //
 	// Protocol
 	// ===================================================================================== //
@@ -72,18 +66,14 @@ private:
 
 	enum PROTOCOL
 	{
-		IN_CREATE_PLAYER = 1,
+		NETWORK_PACKET = 0,
 		IN_REMOVE_PLAYER = 2,
 	};
 
-	//virtual bool OnRecvPacket(uint64_t sessionId, Packet* packet, ushort protocol);
-
-	//void CreatePlayer(uint64_t sessionId);
-	//bool IN_CreatePlayer(uint64_t sessionId);
 	void RemovePlayer(uint64_t sessionId);
 	bool IN_RemovePlayer(uint64_t sessionId);
 
-	std::atomic<int> tps_IN_CreatePlayer_ = 0;
+	std::atomic<int> tps_contents_ = 0;
 	std::atomic<int> tps_IN_RemovePlayer_ = 0;
 	std::atomic<int> count_dupLogin_ = 0;
 
@@ -97,6 +87,32 @@ private:
 	bool CS_ReqChat(uint64_t sessionId, int64_t playerId, Chat& chat) override;
 	bool CS_ReqHeartbeat(uint64_t sessionId) override;
 
-	/// 새로 정의된 타입을 알아야해서 여기서 정의
-	RpcProxy proxy_;
+	// ===================================================================================== //
+	// Message
+	// ===================================================================================== //
+protected:
+
+	struct Message
+	{
+		uint64_t sessionId_;
+		Packet* packet_;
+		unsigned short protocol_;
+		unsigned short type_;
+
+		void Initialize(uint64_t sessionId, Packet* packet, unsigned short protocol, unsigned short type = 0)
+		{
+			sessionId_ = sessionId;
+			packet_ = packet;
+			protocol_ = protocol;
+			type_ = type;
+		}
+	};
+
+	static void ContentsThread(ChatServer* server);
+	void ProcessMessageQueue();
+	void ProcessPacket(uint64_t sessionId, Packet* packet, unsigned short protocol, unsigned short type = 0);
+
+	std::thread contentsThread_;
+	MemoryPoolTls<Message> messagePool_;
+	LockFreeQueue<Message*> messageQueue_;
 };

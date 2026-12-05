@@ -4,42 +4,22 @@
 
 #include "Network/NetServer.h"
 #include "Utils/Packet.h"
+#include "Utils/MemoryPoolTls.h"
 
 #include "CommonProtocol.h"
+#include "RpcModule.h"
 #include "RPC/RpcStub.h"
 #include "Rpc/RpcProxy.h"
 
+#include "LoginGroup.h"
+#include "MapGroup.h"
+#include "Player.h"
 
-class ChatServer_Multi : public NetServer, public RpcStub
+
+class ChatServer_Multi : public NetServer
 {
-private:
-
-	struct Player
-	{
-		uint64_t sessionId_;
-		int64_t playerId_;
-		Email email_;
-		Nickname nickname_;
-		bool isLogin_;
-		bool isInitSector_;
-		// 0 ~ 49
-		unsigned short sectorX_;
-		unsigned short sectorY_;
-		// 0 1 2 3
-		int mapId_;
-
-		void Initialize(uint64_t sessionId, int64_t playerId, Email& email, Nickname& nickname);
-		//void Initialize(uint64_t sessionId);
-	};
-
-	enum PROTOCOL
-	{
-		IN_CREATE_PLAYER = 1,
-		IN_REMOVE_PLAYER = 2,
-
-		IN_SECTOR_MOVE = 3,
-		IN_CHAT = 4,
-	};
+	friend class LoginGroup;
+	friend class MapGroup;
 
 public:
 
@@ -60,89 +40,41 @@ private:
 private:
 
 	MemoryPoolTls<Player> playerPool_;
-	std::unordered_map<uint64_t, Player*> sessionIdToPlayer_;
-	std::mutex sessionIdToPlayerLock_;
-	std::unordered_map<int64_t, Player*> playerMap_;
-	std::mutex playerMapLock_;
-	int playerCount_ = 0;
+
+	// ===================================================================================== //
+	// Group
+	// ===================================================================================== //
+
+public:
+
+	MapGroup* SectorToMapGroup(unsigned short x, unsigned short y)
+	{
+		if (0 <= x && x < 25 && 0 <= y && y < 25)
+			return  mapGroup0_;
+		else if (25 <= x && x < 50 && 0 <= y && y < 25)
+			return mapGroup1_;
+		else if (0 <= x && x < 25 && 25 <= y && y < 50)
+			return mapGroup2_;
+		else if (25 <= x && x < 50 && 25 <= y && y < 50)
+			return mapGroup3_;
+		else
+			return nullptr;
+	}
+
+private:
+
+	LoginGroup* loginGroup_;
+	MapGroup* mapGroup0_;
+	MapGroup* mapGroup1_;
+	MapGroup* mapGroup2_;
+	MapGroup* mapGroup3_;
+
+	std::unordered_map<uint64_t, Player*> tempSessionIdToPlayerMap_;
+	std::mutex tempLock_;
+	std::unordered_map<int64_t, Player*> globalPlayerMap_;
 
 	constexpr static int SECTOR_WIDTH = 50;
 	constexpr static int SECTOR_HEIGHT = 50;
 	constexpr static int dx[3] = { 0, 1, -1 };
 	constexpr static int dy[3] = { 0, 1, -1 };
-
-	constexpr static int MAP_COUNT = 4;
-	constexpr static int INITIAL_MAP_ID = 0;
-
-	std::list<Player*> sector_[MAP_COUNT][SECTOR_HEIGHT][SECTOR_WIDTH];
-	/// TODO: 무조건 맵락부터 잡고 다른 락 획득할것?
-	std::recursive_mutex mapLock_[MAP_COUNT];
-	std::recursive_mutex dbReadLock_;
-	std::recursive_mutex dbWriteLock_;
-
-	// ===================================================================================== //
-	// Protocol
-	// ===================================================================================== //
-private:
-
-	//virtual bool OnRecvPacket(uint64_t sessionId, Packet* packet, ushort protocol)
-	//{
-	//	switch (protocol)
-	//	{
-	//	case IN_CREATE_PLAYER:
-
-	//		tps_SS_CreatePlayer_++;
-	//		return IN_CreatePlayer(sessionId);
-	//		break;
-
-	//	case IN_REMOVE_PLAYER:
-
-	//		tps_SS_RemovePlayer_++;
-	//		return IN_RemovePlayer(sessionId);
-	//		break;
-
-	//	case IN_SECTOR_MOVE:
-
-	//		return IN_ReqSectorMove(sessionId, packet);
-	//		break;
-
-	//	case IN_CHAT:
-
-	//		return IN_ReqChat(sessionId, packet);
-	//		break;
-
-	//	default:
-
-	//		__debugbreak();
-	//	}
-	//}
-
-	//void CreatePlayer(uint64_t sessionId);
-	//bool IN_CreatePlayer(uint64_t sessionId);
-	void RemovePlayer(uint64_t sessionId);
-	bool IN_RemovePlayer(uint64_t sessionId);
-
-	std::atomic<int> tps_network_ = 0;
-	std::atomic<int> tps_IN_CreatePlayer_ = 0;
-	std::atomic<int> tps_IN_RemovePlayer_ = 0;
-	std::atomic<int> count_dupLogin_ = 0;
-
-	// ===================================================================================== //
-	// RPC
-	// ===================================================================================== //
-private:
-
-	bool CS_ReqEnterServer(uint64_t sessionId, int64_t playerId, Email& email, Nickname& nickname, SessionKey& sessionKey) override;
-	bool CS_ReqSectorMove(uint64_t sessionId, int64_t playerId, ushort sectorX, ushort sectorY) override;
-	bool CS_ReqChat(uint64_t sessionId, int64_t playerId, Chat& chat) override;
-	bool CS_ReqHeartbeat(uint64_t sessionId) override;
-
-	RpcProxy proxy_;
-
-	// ===================================================================================== //
-	// MultiThread
-	// ===================================================================================== //
-private:
-
-	int SectorToMapId(unsigned short x, unsigned short y);
 };

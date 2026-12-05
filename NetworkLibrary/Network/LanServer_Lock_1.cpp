@@ -219,7 +219,6 @@ void LanServer::Stop()
 		CloseHandle(workerThreads_[i]);
 	}
 
-	/// TODO: 수정
 	// 세션맵 정리
 	for (auto& session : sessionMap_)
 	{

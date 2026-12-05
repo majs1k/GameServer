@@ -24,7 +24,16 @@ void NetServer::RecvPost(Session* session)
 		bufferCount = 2;
 	}
 
+	int c = InterlockedIncrement(&session->ioCount_);
+
 	int retval = WSARecv(session->socket_, wsaBuf, bufferCount, nullptr, &flags, (WSAOVERLAPPED*)&session->recvOverlapped_, NULL);
+
+	if (InterlockedCompareExchange(&session->disconnectFlag_, 0, 0) == 1)
+	{
+		CancelIoEx(reinterpret_cast<HANDLE>(session->socket_), nullptr);
+	}
+
+	ReleaseSession(session);
 
 	if (retval == SOCKET_ERROR)
 	{
@@ -54,14 +63,17 @@ void NetServer::RecvPost(Session* session)
 		ReleaseSession(session);
 	}
 
-	if (InterlockedCompareExchange(&session->disconnectFlag_, 0, 0) == 1)
-	{
-		CancelIoEx(reinterpret_cast<HANDLE>(session->socket_), nullptr);
-	}
 }
 
 void NetServer::CompleteRecv(Session* session, int numOfBytes)
 {
+	if (session->lastRecvTime_ == 0)
+	{
+		int64_t timeDiff =  GetTickCount64() - session->acceptTime_;
+		
+		timeRecvMax_ = max(timeRecvMax_, timeDiff);
+	}
+
 	session->lastRecvTime_ = GetTickCount64();
 
 	session->recvQueue_.MoveRear(numOfBytes);
@@ -127,25 +139,72 @@ void NetServer::CompleteRecv(Session* session, int numOfBytes)
 
 		tps_recv_++;
 
-		unsigned short type;
-		*packet >> type;
-
-		//OnRecv(session->sessionId_, packet);
-
-		bool success;
-
-		tps_contents_++;
-		success = dispatcher_.DispatchPacket(session->sessionId_, packet, type);
-
-		if (!success)
+		/// rpc x group o
+		if (session->group_)
 		{
-			Disconnect(session->sessionId_);
+			unsigned short type;
+			*packet >> type;
+
+			bool success;
+			Group* oldGroup = session->group_;
+
+			oldGroup->Lock();
+
+			success = oldGroup->OnGroupRecv(session->sessionId_, packet, type);
+
+			/// 이렇게 체크하는 방식이 플래그보다 나아보임
+			/// 사용자가 같은 그룹으로 Move하는 미친짓 방지됨
+			Group* newGroup = session->group_;
+
+			if (oldGroup != session->group_)
+			{
+				oldGroup->OnGroupLeave(session->sessionId_);
+
+				oldGroup->Unlock();
+
+				newGroup->Lock();
+
+				newGroup->OnGroupJoin(session->sessionId_);
+
+				newGroup->Unlock();
+			}
+			else
+			{
+				oldGroup->Unlock();
+			}
+
+			if (!success)
+			{
+				Disconnect(session->sessionId_);
+			}
 		}
+		/// rpc x group x
+		else
+		{
+			OnRecv(session->sessionId_, packet);
+		}
+
+
+		/// rpc o
+		//unsigned short type;
+		//*packet >> type;
+
+		//bool success;
+		//tps_contents_++;
+
+		//success = dispatcher_.DispatchPacket(session->sessionId_, packet, type);
+
+		//if (!success)
+		//{
+		//	Disconnect(session->sessionId_);
+		//}
 
 		packet->Free();
 	}
 
-	InterlockedIncrement(&session->ioCount_);
+	int c = InterlockedIncrement(&session->ioCount_);
+	//LOG("NETWORK", ELOG::ERROR_LEVEL, "WSARecv() id=0x%016llx / iocount=%d", session->sessionId_, c);
+
 	RecvPost(session);
 	ReleaseSession(session);
 }
@@ -406,7 +465,9 @@ void NetServer::SendPost(Session* session)
 		session->sendPostQueue_.push(packet);
 	}
 
-	InterlockedIncrement(&session->ioCount_);
+	int c = InterlockedIncrement(&session->ioCount_);
+	//LOG("NETWORK", ELOG::ERROR_LEVEL, "WSASend() id=0x%016llx / iocount=%d",session->sessionId_, c);
+
 	int retval = WSASend(session->socket_, wsaBuf, count, nullptr, 0, (WSAOVERLAPPED*)&(session->sendOverlapped_), NULL);
 
 	if (retval == SOCKET_ERROR)
@@ -437,11 +498,6 @@ void NetServer::SendPost(Session* session)
 		ReleaseSession(session);
 		return;
 	}
-
-	if (InterlockedCompareExchange(&session->disconnectFlag_, 0, 0) == 1)
-	{
-		CancelIoEx(reinterpret_cast<HANDLE>(session->socket_), nullptr);
-	}
 }
 
 void NetServer::CompleteSend(Session* session, int numOfBytes)
@@ -470,12 +526,15 @@ void NetServer::CompleteSend(Session* session, int numOfBytes)
 
 void NetServer::ReleaseSession(Session* session)
 {
-	if (InterlockedDecrement(&session->ioCount_) == 0)
+	int c = InterlockedDecrement(&session->ioCount_);
+	//LOG("NETWORK", ELOG::ERROR_LEVEL, "Release() id=0x%016llx / iocount=%d", session->sessionId_, c);
+
+	if (c == 0)
 	{
 		if (InterlockedCompareExchange(&session->ioCount_, RELEASE_MASK, 0) != 0)
 			return;
 
-		/// TODO: 디버깅
+		/// 디버깅
 		//{
 		//	std::lock_guard<std::mutex> lock(debuggingLock_);
 
@@ -489,10 +548,12 @@ void NetServer::ReleaseSession(Session* session)
 		//	debuggingMap_.erase(it);
 		//}
 
-		// 컨텐츠에 세션 종료를 알림
-		OnRelease(session->sessionId_);
+		uint64_t sessionId = session->sessionId_;
+		Group* group = session->group_;
+
 		session->Clear();
 		sessionCount_--;
+
 		//LOG("NETWORK", ELOG::SYSTEM_LEVEL, "session release / id=0x%016llx / so=0x%016llx", session->sessionId_, session->socket_);
 
 		/// accept 스레드 사용 시
@@ -503,5 +564,19 @@ void NetServer::ReleaseSession(Session* session)
 
 		/// AcceptEx() 사용 시
 		//AcceptPost(session);
+
+		// 컨텐츠에 세션 종료를 알림
+		if (group)
+		{
+			group->Lock();
+
+			group->OnGroupRelease(sessionId);
+
+			group->Unlock();
+		}
+		else
+		{
+			OnRelease(sessionId);
+		}
 	}
 }

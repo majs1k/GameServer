@@ -18,6 +18,8 @@ public:
 
     NetServer* owner_;
 }};
+
+inline RpcProxy g_Proxy;
 ";
 
         public static string proxyHeaderFunc =
@@ -127,6 +129,8 @@ public:
 
     RpcStub* stub_;
 }};
+
+inline RpcDispatcher g_Dispatcher;
 ";
 
         public static string dispatcherCppHeader =

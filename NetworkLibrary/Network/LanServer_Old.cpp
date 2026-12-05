@@ -1,4 +1,3 @@
-
 /// TODO: LanClient¿¡ Ãß°¡
 void LanServer::SendPost(Session* session)
 {

@@ -198,6 +198,9 @@
     <ClInclude Include="Network\LanServer_Lock.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="Utils\Group.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Network\LanClient_1.cpp">

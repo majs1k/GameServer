@@ -28,3 +28,5 @@ public:
 
     NetServer* owner_;
 };
+
+inline RpcProxy g_Proxy;

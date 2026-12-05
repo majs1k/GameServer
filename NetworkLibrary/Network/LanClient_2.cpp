@@ -33,10 +33,8 @@ bool LanClient::SendPacket(uint64_t sessionId, Packet* packet)
 	packet->AddRef();
 	session_->sendQueue_.push(packet);
 
-	/// 기존 방식
 	//SendPost(session);
 
-	/// Send Thread 전달
 	InterlockedIncrement(&session_->ioCount_);
 	PostQueuedCompletionStatus(iocp_, 0, (ULONG_PTR)session_, nullptr);
 

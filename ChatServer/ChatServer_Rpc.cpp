@@ -30,25 +30,13 @@ bool ChatServer::CS_ReqEnterServer(uint64_t sessionId, int64_t playerId, Email& 
 	//	redis_.Del("token:" + std::to_string(playerId));
 	//}
 
-	std::lock_guard<std::recursive_mutex> lock(contentsLock_);
-
-
 	auto it = sessionIdToPlayer_.find(sessionId);
 
 	if (it != sessionIdToPlayer_.end())
 	{
-		proxy_.SC_ResEnterServer(sessionId, ELOGIN::FAIL, playerId);
+		g_Proxy.SC_ResEnterServer(sessionId, ELOGIN::FAIL, playerId);
 		return true;
 	}
-
-	//Player* player = it->second;
-
-	//// 이미 로그인 완료 시 실패 패킷만 보냄
-	//if (player->isLogin_)
-	//{
-	//	proxy_.SC_ResEnterServer(sessionId, ELOGIN::FAIL, playerId);
-	//	return true;
-	//}
 
 	auto it2 = playerMap_.find(playerId);
 
@@ -58,7 +46,9 @@ bool ChatServer::CS_ReqEnterServer(uint64_t sessionId, int64_t playerId, Email& 
 	{
 		Player* alreadyLoginedPlayer = it2->second;
 
-		/// 더미가 기존 로그인만 끊는 구조라 반드시 여기서 삭제
+		alreadyLoginedPlayer->isDisconnected_ = true;
+
+		/// 더미가 기존 로그인만 끊는 구조라 반드시 여기서 다 삭제
 		playerMap_.erase({ alreadyLoginedPlayer->playerId_ });
 
 		if (alreadyLoginedPlayer->isInitSector_)
@@ -76,26 +66,19 @@ bool ChatServer::CS_ReqEnterServer(uint64_t sessionId, int64_t playerId, Email& 
 
 	sessionIdToPlayer_.insert({ player->sessionId_ , player });
 	playerMap_.insert({ playerId, player });
-	playerCount_++;
 
-	proxy_.SC_ResEnterServer(sessionId, ELOGIN::SUCCESS, playerId);
+	g_Proxy.SC_ResEnterServer(sessionId, ELOGIN::SUCCESS, playerId);
 	return true;
 }
 
 bool ChatServer::CS_ReqSectorMove(uint64_t sessionId, int64_t playerId, ushort sectorX, ushort sectorY)
 {
-	std::lock_guard<std::recursive_mutex> lock(contentsLock_);
-
-
 	auto it = sessionIdToPlayer_.find(sessionId);
 
 	if (it == sessionIdToPlayer_.end())
 		return false;
 
 	Player* player = it->second;
-
-	if (!player->isLogin_)
-		return false;
 
 	if (playerId != player->playerId_)
 	{
@@ -125,30 +108,23 @@ bool ChatServer::CS_ReqSectorMove(uint64_t sessionId, int64_t playerId, ushort s
 		sector_[player->sectorY_][player->sectorX_].remove(player);
 	}
 
-
 	player->sectorX_ = sectorX;
 	player->sectorY_ = sectorY;
 
 	sector_[player->sectorY_][player->sectorX_].push_back(player);
 
-	proxy_.SC_ResSectorMove(sessionId, player->playerId_, player->sectorX_, player->sectorY_);
+	g_Proxy.SC_ResSectorMove(sessionId, player->playerId_, player->sectorX_, player->sectorY_);
 	return true;
 }
 
 bool ChatServer::CS_ReqChat(uint64_t sessionId, int64_t playerId, Chat& chat)
 {
-	std::lock_guard<std::recursive_mutex> lock(contentsLock_);
-
-
 	auto it = sessionIdToPlayer_.find(sessionId);
 
 	if (it == sessionIdToPlayer_.end())
 		return false;
 
 	Player* player = it->second;
-
-	if (!player->isLogin_)
-		return false;
 
 	if (!player->isInitSector_)
 	{
@@ -178,19 +154,16 @@ bool ChatServer::CS_ReqChat(uint64_t sessionId, int64_t playerId, Chat& chat)
 
 			for (auto& target : sector_[sectorNY][sectorNX])
 			{
-				//if (target->isLogin_)
-				{
-					//proxy_.ResMessage(target->sessionId_, player->playerId_, player->email_, player->nickname_, chat);
-					sessionIds.push_back(target->sessionId_);
-				}
+				//g_Proxy.ResMessage(target->sessionId_, player->playerId_, player->email_, player->nickname_, chat);
+				sessionIds.push_back(target->sessionId_);
 			}
 		}
 	}
 
 	/// packet 재활용
-	proxy_.SC_ResChat(sessionIds, player->playerId_, player->email_, player->nickname_, chat);
+	g_Proxy.SC_ResChat(sessionIds, player->playerId_, player->email_, player->nickname_, chat);
 
-	/// TODO: 디버깅
+	/// 디버깅
 	//if (chat.chat_[0] == L'=')
 	//{
 	//	std::lock_guard<std::mutex> lock(debuggingLock_);

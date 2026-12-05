@@ -11,9 +11,11 @@ bool NetServer::Disconnect(uint64_t sessionId)
 	Session* session = sessions_[GetSessionIndex(sessionId)];
 
 	// 세션 보장용 카운트 증가
+	int count;
+
 	while (1)
 	{
-		int count = session->ioCount_;
+		count = session->ioCount_;
 
 		if (count & RELEASE_MASK)
 			return false;
@@ -32,6 +34,9 @@ bool NetServer::Disconnect(uint64_t sessionId)
 
 	count_disconnect_++;
 	InterlockedExchange(&session->disconnectFlag_, 1);
+
+	//LOG("NETWORK", ELOG::ERROR_LEVEL, "Disconnect() id=0x%016llx / iocount=%d", session->sessionId_, count+1);
+
 	CancelIoEx(reinterpret_cast<HANDLE>(session->socket_), nullptr);
 
 	// shutdown은 서버에서 절대 사용하지 않음. FIN을 보내는 행위는 절대 금지
@@ -96,10 +101,8 @@ bool NetServer::SendPacket(uint64_t sessionId, Packet* packet)
 
 	tps_send_++;
 
-	/// 기존 방식
 	//SendPost(session);
 
-	/// Send Thread 전달
 	InterlockedIncrement(&session->ioCount_);
 	PostQueuedCompletionStatus(iocp_, 0, (ULONG_PTR)session, nullptr);
 
@@ -114,14 +117,13 @@ void NetServer::SchedulerThread(NetServer* server)
 
 	while (!server->shutdown_)
 	{
-		if (cnt % 20 == 0)
+		if (cnt % 10 == 0)
 		{
-			server->CheckIdleTimeout();
+			server->CheckAcceptTimeout();
+			server->CheckRecvTimeout();
 		}
 
 		server->Monitoring();
-
-		server->CheckInitialTimeout();
 
 		cnt++;
 
@@ -129,87 +131,54 @@ void NetServer::SchedulerThread(NetServer* server)
 	}
 }
 
-void NetServer::CheckInitialTimeout()
+void NetServer::CheckAcceptTimeout()
 {
 	for (auto& session : sessions_)
 	{
+		uint64_t sessionId = session->sessionId_;
+
 		if (session->ioCount_ == 0)
 			continue;
 
-		bool releasePending = false;
-		// 세션 보장용 카운트 증가
-		while (1)
-		{
-			int count = session->ioCount_;
-
-			if (count & RELEASE_MASK)
-			{
-				releasePending = true;
-				break;
-			}
-
-			if (InterlockedCompareExchange(&session->ioCount_, count + 1, count) == count)
-				break;
-		}
-
-		if (releasePending == true)
+		if (session->ioCount_ & RELEASE_MASK)
 			continue;
 
 		if (session->lastRecvTime_ != 0)
-			break;
+			continue;
 
 		int64_t timeDiff = GetTickCount64() - session->acceptTime_;
 
-		if (timeDiff > INITIAL_TIMEOUT_MS)
+		if (timeDiff > ACCEPT_TIMEOUT_MS)
 		{
-			count_timeout_++;
-			Disconnect(session->sessionId_);
+			//__debugbreak();
+			count_accept_timeout_++;
+			Disconnect(sessionId);
 		}
-
-		// 세션 보장용 카운트 감소
-		ReleaseSession(session);
 	}
 }
 
-void NetServer::CheckIdleTimeout()
+void NetServer::CheckRecvTimeout()
 {
 	for (auto& session : sessions_)
 	{
+		uint64_t sessionId = session->sessionId_;
+
 		if (session->ioCount_ == 0)
 			continue;
 
-		bool releasePending = false;
-		// 세션 보장용 카운트 증가
-		while (1)
-		{
-			int count = session->ioCount_;
-
-			if (count & RELEASE_MASK)
-			{
-				releasePending = true;
-				break;
-			}
-
-			if (InterlockedCompareExchange(&session->ioCount_, count + 1, count) == count)
-				break;
-		}
-
-		if (releasePending == true)
+		if (session->ioCount_ & RELEASE_MASK)
 			continue;
 
 		if (session->lastRecvTime_ == 0)
-			break;
+			continue;
 
 		int64_t timeDiff = GetTickCount64() - session->lastRecvTime_;
 
-		if (timeDiff > IDLE_TIMEOUT_MS)
+		if (timeDiff > RECV_TIMEOUT_MS)
 		{
-			count_timeout_++;
-			Disconnect(session->sessionId_);
+			count_recv_timeout_++;
+			Disconnect(sessionId);
 		}
-
-		// 세션 보장용 카운트 감소
-		ReleaseSession(session);
 	}
 }
 
@@ -228,58 +197,3 @@ std::string NetServer::GetSessionIp(uint64_t sessionId)
 	Session* session = sessions_[GetSessionIndex(sessionId)];
 	return session->ip_;
 }
-
-//void NetServer::ContentsThread(NetServer* server)
-//{
-//	while (!server->shutdown_)
-//	{
-//		server->ProcessMessageQueue();
-//	}
-//}
-//
-//void NetServer::ProcessMessageQueue()
-//{
-//	while (1)
-//	{
-//		Message* message;
-//		bool ret = messageQueue_.Dequeue(message);
-//
-//		if (ret == false)
-//			break;
-//
-//		uint64_t sessionId = message->sessionId_;
-//		Packet* packet = message->packet_;
-//		ushort protocol = message->protocol_;
-//		ushort type = message->type_;
-//
-//
-//		ProcessPacket(sessionId, packet, protocol, type);
-//
-//		if (packet != nullptr)
-//		{
-//			packet->Free();
-//		}
-//
-//		messagePool_.Free(message);
-//	}
-//}
-//
-//void NetServer::ProcessPacket(uint64_t sessionId, Packet* packet, ushort protocol, ushort type)
-//{
-//	bool success;
-//
-//	if (protocol == NETWORK_PACKET_PROTOCOL)
-//	{
-//		tps_network_++;
-//		success = dispatcher_.DispatchPacket(sessionId, packet, type);
-//	}
-//	else
-//	{
-//		success = OnRecvPacket(sessionId, packet, protocol);
-//	}
-//
-//	if (!success)
-//	{
-//		Disconnect(sessionId);
-//	}
-//}
