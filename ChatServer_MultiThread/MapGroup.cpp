@@ -8,11 +8,14 @@
 MapGroup::MapGroup(ChatServer_Multi* server)
 {
 	server_ = server;
+
+	rpc_.owner_ = server_;
+	groupDispatcher_.stub_ = this;
 }
 
 void MapGroup::OnGroupJoin(uint64_t sessionId)
 {
-	tps_contents_++;
+	tps_update_++;
 	count_join_++;
 
 	Player* player;
@@ -35,14 +38,14 @@ void MapGroup::OnGroupJoin(uint64_t sessionId)
 
 	sector_[player->sectorY_][player->sectorX_].push_back(player);
 
-	g_Proxy.SC_ResSectorMove(sessionId, player->playerId_, player->sectorX_, player->sectorY_);
+	rpc_.SC_CHAT_RES_SECTOR_MOVE(sessionId, player->playerId_, player->sectorX_, player->sectorY_);
 
 	LOG("CHATSERVER", ELOG::SYSTEM_LEVEL, "chat group join / session=%d / id=%d", player->sessionId_, player->playerId_);
 }
 
 void MapGroup::OnGroupLeave(uint64_t sessionId)
 {
-	tps_contents_++;
+	tps_update_++;
 	count_leave_++;
 
 	auto it = sessionIdToPlayer_.find(sessionId);
@@ -66,7 +69,7 @@ void MapGroup::OnGroupLeave(uint64_t sessionId)
 
 void MapGroup::OnGroupRelease(uint64_t sessionId)
 {
-	tps_contents_++;
+	tps_update_++;
 	count_release_++;
 
 	auto it = sessionIdToPlayer_.find(sessionId);
@@ -78,9 +81,9 @@ void MapGroup::OnGroupRelease(uint64_t sessionId)
 
 	sessionIdToPlayer_.erase(sessionId);
 	playerMap_.erase({ player->playerId_ });
-	server_->globalPlayerMap_.erase({ player->playerId_ });
-
 	sector_[player->sectorY_][player->sectorX_].remove(player);
+
+	server_->globalPlayerMap_.erase({ player->playerId_ });
 
 	// + 다른 플레이어들에게 퇴장 알림
 
@@ -89,50 +92,19 @@ void MapGroup::OnGroupRelease(uint64_t sessionId)
 	LOG("CHATSERVER", ELOG::SYSTEM_LEVEL, "chat group release / session=%d / id=%d", player->sessionId_, player->playerId_);
 }
 
-bool MapGroup::OnGroupRecv(uint64_t sessionId, Packet* packet, unsigned short type)
+void MapGroup::OnGroupRecv(uint64_t sessionId, Packet* packet)
 {
-	tps_contents_++;
+	unsigned short type;
+	*packet >> type;
 
-	switch (type)
+	bool success;
+	tps_update_++;
+
+	success = groupDispatcher_.DispatchPacket(sessionId, packet, type);
+
+	if (!success)
 	{
-	case 3:
-	{
-		int64_t playerId;
-		ushort sectorX;
-		ushort sectorY;
-
-		*packet >> playerId >> sectorX >> sectorY;
-
-		if (packet->IsError())
-			return false;
-
-		return CS_ReqSectorMove(sessionId, playerId, sectorX, sectorY);
-	}
-	case 5:
-	{
-		int64_t playerId;
-		Chat chat;
-
-		*packet >> playerId >> chat;
-
-		if (packet->IsError())
-			return false;
-
-		return CS_ReqChat(sessionId, playerId, chat);
-	}
-	case 7:
-	{
-		*packet;
-
-		if (packet->IsError())
-			return false;
-
-		return CS_ReqHeartbeat(sessionId);
-	}
-	default:
-	{
-		return false;
-	}
+		server_->Disconnect(sessionId);
 	}
 }
 
@@ -140,7 +112,7 @@ void MapGroup::OnGroupFrame()
 {
 }
 
-bool MapGroup::CS_ReqSectorMove(uint64_t sessionId, int64_t playerId, ushort sectorX, ushort sectorY)
+bool MapGroup::CS_CHAT_REQ_SECTOR_MOVE(uint64_t sessionId, int64_t playerId, ushort sectorX, ushort sectorY)
 {
 	auto it = sessionIdToPlayer_.find(sessionId);
 
@@ -175,7 +147,7 @@ bool MapGroup::CS_ReqSectorMove(uint64_t sessionId, int64_t playerId, ushort sec
 	{
 		sector_[player->sectorY_][player->sectorX_].push_back(player);
 
-		g_Proxy.SC_ResSectorMove(sessionId, player->playerId_, player->sectorX_, player->sectorY_);
+		rpc_.SC_CHAT_RES_SECTOR_MOVE(sessionId, player->playerId_, player->sectorX_, player->sectorY_);
 		return true;
 	}
 
@@ -184,7 +156,7 @@ bool MapGroup::CS_ReqSectorMove(uint64_t sessionId, int64_t playerId, ushort sec
 	return true;
 }
 
-bool MapGroup::CS_ReqChat(uint64_t sessionId, int64_t playerId, Chat& chat)
+bool MapGroup::CS_CHAT_REQ_CHAT(uint64_t sessionId, int64_t playerId, Chat& chat)
 {
 	auto it = sessionIdToPlayer_.find(sessionId);
 
@@ -233,11 +205,11 @@ bool MapGroup::CS_ReqChat(uint64_t sessionId, int64_t playerId, Chat& chat)
 	}
 
 	/// packet 재활용
-	g_Proxy.SC_ResChat(sessionIds, player->playerId_, player->email_, player->nickname_, chat);
+	rpc_.SC_CHAT_RES_CHAT(sessionIds, player->playerId_, player->email_, player->nickname_, chat);
 	return true;
 }
 
-bool MapGroup::CS_ReqHeartbeat(uint64_t sessionId)
+bool MapGroup::CS_CHAT_REQ_HEARTBEAT(uint64_t sessionId)
 {
 	return true;
 }

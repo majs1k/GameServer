@@ -15,7 +15,7 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Utils\ConfigLoader.h">
+    <ClInclude Include="Utils\Config.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="Utils\CrashDump.h">
@@ -168,22 +168,16 @@
     <ClInclude Include="Utils\rapidjson\writer.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="Database\MySQL.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
     <ClInclude Include="Network\NetServer.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="Utils\LockFreeNode.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="Utils\Monitoring.h">
+    <ClInclude Include="Utils\Monitor.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="Utils\MemoryPool.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="Database\Redis.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="Utils\CommonUtility.h">
@@ -195,10 +189,19 @@
     <ClInclude Include="Utils\LockStack.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="Network\LanServer_Lock.h">
+    <ClInclude Include="Utils\Group.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="Utils\Group.h">
+    <ClInclude Include="Database\MySQL.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Database\Redis.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Network\LanServer.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Network\LanServer_Lock.h">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>
@@ -215,6 +218,21 @@
     <ClCompile Include="Network\NetServer_1.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="Network\LanClient_2.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Network\LanClient_3.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Network\LanServer_3.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Network\LanServer_1.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Network\LanServer_2.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="Network\LanServer_Lock_1.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -224,10 +242,7 @@
     <ClCompile Include="Network\LanServer_Lock_3.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="Network\LanClient_2.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="Network\LanClient_3.cpp">
+    <ClCompile Include="Network\NetServer_Group.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>

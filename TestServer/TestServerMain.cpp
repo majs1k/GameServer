@@ -1,20 +1,21 @@
 #include <conio.h>
 #include "TestServer.h"
-#include "Utils/ConfigLoader.h"
+#include "Utils/Config.h"
 #include "Utils/CrashDump.h"
 #include "Utils/Logger.h"
 #include "Utils/Profiler.h"
 
 #define CONFIG_FILENAME			L"testconfig.json"
 
+
 int main()
 {
 	CrashDump().Initialize();
+	g_Config.Load(CONFIG_FILENAME);
 	LOG_INIT("./Log", ELOG_MODE::NONE_MODE);
-	ConfigLoader::Instance().Load(CONFIG_FILENAME);
 
 	TestServer server;
-	server.Start(config.ip, config.port, config.sessionMax, config.concurrentCount, config.workerCount);
+	server.Start(g_Config.GetString("IP"), g_Config.GetInt("PORT"), g_Config.GetInt("SESSION_MAX"), g_Config.GetInt("CONCURRENT_MAX"), g_Config.GetInt("WORKER_MAX"));
 
 	while (1)
 	{

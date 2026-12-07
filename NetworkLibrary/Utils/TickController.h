@@ -14,17 +14,17 @@
 #include <iostream>
 #include <Windows.h>
 
-#define TARGET_FPS				 50
-
 
 class TickController
 {
 public:
 
-	TickController()
+	TickController(int targetFps)
 	{
 		// 시간 해상도 높여야 정확한 Sleep 가능
 		timeBeginPeriod(1);
+
+		targetFps_ = targetFps;
 
 		DWORD time = timeGetTime();
 		frameStartTime_ = time;
@@ -60,14 +60,14 @@ public:
 		int frameRunTime = curTime_ - frameStartTime_;
 
 		// 시간차는 int형으로 선언
-		int frameSpareTime = CLOCKS_PER_SEC / TARGET_FPS - frameRunTime;
+		int frameSpareTime = CLOCKS_PER_SEC / targetFps_ - frameRunTime;
 
 		if (frameSpareTime > 0)
 		{
 			Sleep(frameSpareTime);
 		}
 
-		frameStartTime_ += CLOCKS_PER_SEC / TARGET_FPS;
+		frameStartTime_ += CLOCKS_PER_SEC / targetFps_;
 		frameCount_++;
 
 		if (CLOCKS_PER_SEC <= curTime_ - fpsStartTime_)
@@ -80,6 +80,8 @@ public:
 
 private:
 
+	int targetFps_;
+
 	DWORD frameStartTime_;
 	DWORD curTime_;
 	DWORD fpsStartTime_;
@@ -88,5 +90,3 @@ private:
 	int curFps_;
 	int frameCount_;
 };
-
-inline TickController g_TickController;

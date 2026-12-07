@@ -2,6 +2,7 @@
 #include "../Utils/Packet.h"
 #include "../Utils/Logger.h"
 #include "../Utils/Profiler.h"
+#include "../Utils/TickController.h"
 #include <Windows.h>
 
 
@@ -103,6 +104,8 @@ bool LanServer::SendPacket(uint64_t sessionId, Packet* packet)
 
 void LanServer::SchedulerThread(LanServer* server)
 {
+	TickController tickController(1);
+
 	int64_t cnt = 0;
 
 	while (!server->shutdown_)
@@ -117,7 +120,8 @@ void LanServer::SchedulerThread(LanServer* server)
 
 		cnt++;
 
-		Sleep(1'000);
+		//Sleep(1'000);
+		tickController.Update();
 	}
 }
 
@@ -138,7 +142,7 @@ void LanServer::CheckAcceptTimeout()
 
 		int64_t timeDiff = GetTickCount64() - session->acceptTime_;
 
-		if (timeDiff > ACCEPT_TIMEOUT_MS)
+		if (timeDiff > acceptTimeoutMs)
 		{
 			//__debugbreak();
 			count_accept_timeout_++;
@@ -164,7 +168,7 @@ void LanServer::CheckRecvTimeout()
 
 		int64_t timeDiff = GetTickCount64() - session->lastRecvTime_;
 
-		if (timeDiff > RECV_TIMEOUT_MS)
+		if (timeDiff > recvTimeoutMs)
 		{
 			count_recv_timeout_++;
 			Disconnect(sessionId);

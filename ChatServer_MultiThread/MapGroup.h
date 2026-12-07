@@ -5,7 +5,7 @@
 class ChatServer_Multi;
 
 
-class MapGroup : public Group
+class MapGroup : public Group, public RpcStub
 {
 	friend class ChatServer_Multi;
 
@@ -16,12 +16,14 @@ public:
 	virtual void OnGroupJoin(uint64_t sessionId);
 	virtual void OnGroupLeave(uint64_t sessionId);
 	virtual void OnGroupRelease(uint64_t sessionId);
-	virtual bool OnGroupRecv(uint64_t sessionId, Packet* packet, unsigned short type);
+	virtual void OnGroupRecv(uint64_t sessionId, Packet* packet);
 	virtual void OnGroupFrame();
 
-	bool CS_ReqSectorMove(uint64_t sessionId, int64_t playerId, ushort sectorX, ushort sectorY);
-	bool CS_ReqChat(uint64_t sessionId, int64_t playerId, Chat& chat);
-	bool CS_ReqHeartbeat(uint64_t sessionId);
+	bool CS_CHAT_REQ_SECTOR_MOVE(uint64_t sessionId, int64_t playerId, ushort sectorX, ushort sectorY) override;
+	bool CS_CHAT_REQ_CHAT(uint64_t sessionId, int64_t playerId, Chat& chat) override;
+	bool CS_CHAT_REQ_HEARTBEAT(uint64_t sessionId) override;
+
+	RpcProxy rpc_;
 
 private:
 
@@ -37,7 +39,7 @@ private:
 
 	std::list<Player*> sector_[SECTOR_HEIGHT][SECTOR_WIDTH];
 
-	std::atomic<int> tps_contents_ = 0;
+	std::atomic<int> tps_update_ = 0;
 	std::atomic<int> count_join_ = 0;
 	std::atomic<int> count_leave_ = 0;
 	std::atomic<int> count_release_ = 0;

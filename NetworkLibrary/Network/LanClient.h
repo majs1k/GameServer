@@ -3,6 +3,7 @@
 #include <queue>
 #include <WinSock2.h>
 #include "../Utils/RingBuffer.h"
+#include "../Utils/LockFreeQueue.h"
 
 #define SEND_SIZE				10000
 #define RECV_SIZE				10000
@@ -34,7 +35,7 @@ private:
 		std::string ip_;
 		int port_;
 
-		std::queue<Packet*> sendQueue_;
+		LockFreeQueue<Packet*> sendQueue_;
 		std::queue<Packet*> sendPostQueue_;
 
 		RingBuffer recvQueue_{ RECV_SIZE };
@@ -60,7 +61,7 @@ public:
 	LanClient();
 	virtual ~LanClient();
 
-	bool Connect();
+	bool Connect(std::string ip, short port);
 	bool Disconnect(uint64_t sessionId);
 	bool SendPacket(uint64_t sessionId, Packet* packet);
 

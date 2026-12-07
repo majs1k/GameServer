@@ -18,5 +18,22 @@
     <ClInclude Include="MonitorServer.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="CommonProtocol.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="RpcModule.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="RpcModule.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="MonitorServerMain.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="monitorconfig.json" />
   </ItemGroup>
 </Project>

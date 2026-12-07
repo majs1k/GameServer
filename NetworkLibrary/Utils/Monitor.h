@@ -1,23 +1,53 @@
 #pragma once
 #pragma comment(lib,"Pdh.lib")
-
+#include <vector>
 #include <Pdh.h>
+#include <PdhMsg.h>
 
-/// 워킹셋 & 프로세스 논페이지풀은 필요없음
-class Monitoring
+class Monitor
 {
 public:
 
-	Monitoring()
+	//Monitor()
+	//{
+	//	// PDH 쿼리 핸들 생성
+	//	PdhOpenQuery(NULL, NULL, &cpuQuery);
+
+	//	// PDH 리소스 카운터 생성 (여러개 수집시 이를 여러개 생성)
+	//	PdhAddCounter(cpuQuery, L"\\Process(Test)\\Private Bytes", NULL, &privateMemory);
+	//	PdhAddCounter(cpuQuery, L"\\Process(Test)\\Working Set", NULL, &workingSet);
+	//	PdhAddCounter(cpuQuery, L"\\Memory\\Available MBytes", NULL, &available);
+	//	PdhAddCounter(cpuQuery, L"\\Memory\\Pool Nonpaged Bytes", NULL, &nonpage);
+
+	//	// 네트워크 송수신 카운터 추가
+	//	PdhAddCounter(cpuQuery, L"\\Network Interface(*)\\Bytes Received/sec", NULL, &networkRecv);
+	//	PdhAddCounter(cpuQuery, L"\\Network Interface(*)\\Bytes Sent/sec", NULL, &networkSend);
+
+	//	// 첫 갱신
+	//	PdhCollectQueryData(cpuQuery);
+
+	//	Update();
+	//}
+
+	Monitor(const std::string& processName)
 	{
+		std::wstring name(processName.begin(), processName.end());
+
+		std::wstring privatePath = L"\\Process(" + name + L")\\Private Bytes";
+		std::wstring workingPath = L"\\Process(" + name + L")\\Working Set";
+
 		// PDH 쿼리 핸들 생성
 		PdhOpenQuery(NULL, NULL, &cpuQuery);
 
-		// PDH 리소스 카운터 생성 (여러개 수집시 이를 여러개 생성)
-		PdhAddCounter(cpuQuery, L"\\Process(Test)\\Private Bytes", NULL, &privateMemory);
-		PdhAddCounter(cpuQuery, L"\\Process(Test)\\Working Set", NULL, &workingSet);
+		// PDH 리소스 카운터 생성
+		PdhAddCounter(cpuQuery, privatePath.c_str(), NULL, &privateMemory);
+		PdhAddCounter(cpuQuery, workingPath.c_str(), NULL, &workingSet);
 		PdhAddCounter(cpuQuery, L"\\Memory\\Available MBytes", NULL, &available);
 		PdhAddCounter(cpuQuery, L"\\Memory\\Pool Nonpaged Bytes", NULL, &nonpage);
+
+		// 네트워크 송수신 카운터 추가
+		PdhAddCounter(cpuQuery, L"\\Network Interface(*)\\Bytes Received/sec", NULL, &networkRecv);
+		PdhAddCounter(cpuQuery, L"\\Network Interface(*)\\Bytes Sent/sec", NULL, &networkSend);
 
 		// 첫 갱신
 		PdhCollectQueryData(cpuQuery);
@@ -59,6 +89,49 @@ public:
 		return counterVal.doubleValue / 1024.0f / 1024.0f;
 	}
 
+	double NetworkRecvKB()
+	{
+		DWORD bufferSize = 0;
+		DWORD itemCount = 0;
+
+		PdhGetFormattedCounterArray(networkRecv, PDH_FMT_DOUBLE, &bufferSize, &itemCount, NULL);
+
+		std::vector<BYTE> buffer(bufferSize);
+		PDH_FMT_COUNTERVALUE_ITEM* items = reinterpret_cast<PDH_FMT_COUNTERVALUE_ITEM*>(buffer.data());
+
+		if (PdhGetFormattedCounterArray(networkRecv, PDH_FMT_DOUBLE, &bufferSize, &itemCount, items) != ERROR_SUCCESS)
+			return 0.0;
+
+		double total = 0.0;
+
+		for (DWORD i = 0; i < itemCount; i++)
+			total += items[i].FmtValue.doubleValue;
+
+		return total / 1024.0;
+	}
+
+	double NetworkSendKB()
+	{
+		DWORD bufferSize = 0;
+		DWORD itemCount = 0;
+
+		PdhGetFormattedCounterArray(networkSend, PDH_FMT_DOUBLE, &bufferSize, &itemCount, NULL);
+
+		std::vector<BYTE> buffer(bufferSize);
+		PDH_FMT_COUNTERVALUE_ITEM* items = reinterpret_cast<PDH_FMT_COUNTERVALUE_ITEM*>(buffer.data());
+
+		if (PdhGetFormattedCounterArray(networkSend, PDH_FMT_DOUBLE, &bufferSize, &itemCount, items) != ERROR_SUCCESS)
+			return 0.0;
+
+		double total = 0.0;
+
+		for (DWORD i = 0; i < itemCount; i++)
+			total += items[i].FmtValue.doubleValue;
+
+		return total / 1024.0;
+	}
+
+
 private:
 
 	PDH_HQUERY cpuQuery;
@@ -66,6 +139,9 @@ private:
 	PDH_HCOUNTER workingSet;
 	PDH_HCOUNTER available;
 	PDH_HCOUNTER nonpage;
+
+	PDH_HCOUNTER networkRecv;
+	PDH_HCOUNTER networkSend;
 };
 
 
@@ -266,14 +342,12 @@ private:
 };
 
 
-
 //#include <iostream>
-//#include "Pdh.h"
 //
 //int main()
 //{
 //	CpuUsage cpuUsage;
-//	Monitoring monitor;
+//	Monitor monitor;
 //
 //	while (1)
 //	{
@@ -291,6 +365,9 @@ private:
 //		wprintf(L"Working Set : %.2f MB\n", monitor.WorkingSetMB());
 //		wprintf(L"Available : %.2f MB\n", monitor.AvailMemoryMB());
 //		wprintf(L"Nonpaged : %.2f MB\n\n", monitor.NonpagedPoolMB());
+//
+//		printf("Network Recv : %.2f KB/s\n", monitor.NetworkRecvKB());
+//		printf("Network Send : %.2f KB/s\n", monitor.NetworkSendKB());
 //
 //		Sleep(1000);
 //	}

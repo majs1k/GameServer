@@ -6,7 +6,6 @@
 #include "../Utils/Packet.h"
 #include "../Utils/Logger.h"
 #include "../Utils/Profiler.h"
-#include "../Utils/ConfigLoader.h"
 
 
 LanClient::Session::Session()
@@ -42,11 +41,12 @@ void LanClient::Session::Clear()
 {
 	while (1)
 	{
-		if (sendQueue_.empty())
-			break;
+		Packet* packet;
 
-		Packet* packet = sendQueue_.front();
-		sendQueue_.pop();
+		bool ret = sendQueue_.Dequeue(packet);
+
+		if (ret == false)
+			break;
 
 		//delete p;
 		packet->Free();
@@ -80,11 +80,13 @@ LanClient::~LanClient()
 	WSACleanup();
 }
 
-bool LanClient::Connect()
+bool LanClient::Connect(std::string ip, short port)
 {
-	iocp_ = CreateIoCompletionPort(INVALID_HANDLE_VALUE, NULL, 0, config.concurrentCount);
+	/// 컨커런트 1개
+	iocp_ = CreateIoCompletionPort(INVALID_HANDLE_VALUE, NULL, 0, 1);
 
-	for (int i = 0; i < config.workerCount; i++)
+	/// 워커 1개
+	for (int i = 0; i < 1; i++)
 	{
 		HANDLE hThread = (HANDLE)_beginthreadex(nullptr, 0, WorkerThread, this, 0, nullptr);
 		workerThreads_.push_back(hThread);
@@ -98,8 +100,8 @@ bool LanClient::Connect()
 	ZeroMemory(&serverAddr, sizeof(serverAddr));
 
 	serverAddr.sin_family = AF_INET;
-	serverAddr.sin_port = htons(config.port);
-	InetPtonA(AF_INET, config.ip.c_str(), &serverAddr.sin_addr);
+	serverAddr.sin_port = htons(port);
+	InetPtonA(AF_INET, ip.c_str(), &serverAddr.sin_addr);
 
 	if (connect(clientSocket, (SOCKADDR*)&serverAddr, sizeof(serverAddr)) == SOCKET_ERROR)
 	{
@@ -108,11 +110,11 @@ bool LanClient::Connect()
 	}
 
 	/// 논블로킹 옵션 (connect 후)
-	u_long on = 1;
-	if (ioctlsocket(clientSocket, FIONBIO, &on) == SOCKET_ERROR)
-	{
-		__debugbreak();
-	}
+	//u_long on = 1;
+	//if (ioctlsocket(clientSocket, FIONBIO, &on) == SOCKET_ERROR)
+	//{
+	//	__debugbreak();
+	//}
 
 	/// 링거 - closesocekt() 호출시 즉시 리턴, 연결 강제 종료
 	// 서버 클라 둘다 설정
@@ -122,7 +124,7 @@ bool LanClient::Connect()
 	setsockopt(clientSocket, SOL_SOCKET, SO_LINGER, (char*)&lin, sizeof(lin));
 
 	session_ = new Session();
-	session_->Initialize(0 ,config.ip ,config.port);
+	session_->Initialize(0, ip, port);
 	session_->socket_ = clientSocket;
 
 	CreateIoCompletionPort((HANDLE)session_->socket_, iocp_, (ULONG_PTR)session_, 0);
@@ -246,12 +248,5 @@ void LanClient::WorkerFunc()
 		{
 			CompleteSend(session, numOfBytes);
 		}
-		//else if (type == IO_TYPE::ACCEPT)
-		//{
-		//	/// Accept 완료 통지는 Completion Key로 listenSocket이 오므로 반드시 따로 처리
-		//	Session* sess = reinterpret_cast<Session*>(overlapped_);
-
-		//	CompleteAccept(sess);
-		//}
 	}
 }

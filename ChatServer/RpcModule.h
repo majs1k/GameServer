@@ -9,7 +9,6 @@
 #include <string>
 
 #include "Utils/Packet.h"
-#include "CommonProtocol.h"
 
 
 inline Packet& operator<<(Packet& packet, std::string& str)
@@ -61,6 +60,58 @@ inline Packet& operator>>(Packet& packet, std::vector<T>& vec)
 
 	return packet;
 }
+
+struct Email
+{
+	wchar_t email_[20];
+
+	Email() = default;
+
+	Email(const std::string& email);
+};
+
+struct Nickname
+{
+	wchar_t nickname_[20];
+
+	Nickname() = default;
+
+	Nickname(const std::string& nickname);
+};
+
+struct SessionKey
+{
+	char sessionKey_[64];
+};
+
+struct Chat
+{
+	short len_;
+	wchar_t chat_[100];
+
+	Chat() = default;
+
+	Chat(const wchar_t* chat)
+	{
+		wcscpy_s(chat_, 100, chat);
+		len_ = static_cast<short>(wcslen(chat_) * sizeof(wchar_t));
+	}
+};
+
+struct IpAddress
+{
+	wchar_t ipAddress_[16]{};
+
+	IpAddress() = default;
+
+	IpAddress(const std::string& ipAddress);
+};
+
+struct MonitorLoginKey
+{
+	char loginKey_[32];
+};
+
 
 inline Packet& operator<<(Packet& packet, Email& email)
 {
@@ -121,5 +172,17 @@ inline Packet& operator<<(Packet& packet, IpAddress& ipAddress)
 inline Packet& operator>>(Packet& packet, IpAddress& ipAddress)
 {
 	packet.Read(reinterpret_cast<char*>(ipAddress.ipAddress_), sizeof(IpAddress));
+	return packet;
+}
+
+inline Packet& operator<<(Packet& packet, MonitorLoginKey& loginKey)
+{
+	packet.Write(reinterpret_cast<char*>(loginKey.loginKey_), sizeof(MonitorLoginKey));
+	return packet;
+}
+
+inline Packet& operator>>(Packet& packet, MonitorLoginKey& loginKey)
+{
+	packet.Read(reinterpret_cast<char*>(loginKey.loginKey_), sizeof(MonitorLoginKey));
 	return packet;
 }

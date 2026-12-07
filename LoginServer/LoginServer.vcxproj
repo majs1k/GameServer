@@ -132,10 +132,10 @@
   <ItemGroup>
     <ClInclude Include="CommonProtocol.h" />
     <ClInclude Include="LoginServer.h" />
+    <ClInclude Include="MonitorClient.h" />
     <ClInclude Include="RpcModule.h" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="CommonProtocol.cpp" />
     <ClCompile Include="LoginServer.cpp" />
     <ClCompile Include="LoginServerMain.cpp" />
     <ClCompile Include="LoginServer_Rpc.cpp" />

@@ -2,10 +2,11 @@
 #include "../Utils/Packet.h"
 #include "../Utils/Logger.h"
 #include "../Utils/Profiler.h"
+#include "../Utils/TickController.h"
 #include <Windows.h>
 
 
-bool LanServer::Disconnect(uint64_t sessionId)
+bool LanServer_Lock::Disconnect(uint64_t sessionId)
 {
 	Session* session;
 
@@ -29,7 +30,7 @@ bool LanServer::Disconnect(uint64_t sessionId)
 	return true;
 }
 
-bool LanServer::SendPacket(uint64_t sessionId, Packet* packet)
+bool LanServer_Lock::SendPacket(uint64_t sessionId, Packet* packet)
 {
 	if (packet == nullptr)
 		__debugbreak();
@@ -81,28 +82,30 @@ bool LanServer::SendPacket(uint64_t sessionId, Packet* packet)
 	return true;
 }
 
-void LanServer::SchedulerThread(LanServer* server)
+void LanServer_Lock::SchedulerThread(LanServer_Lock* server)
 {
+	TickController tickController(1);
+
 	int64_t cnt = 0;
 
 	while (!server->shutdown_)
 	{
-		if (cnt % 20 == 0)
+		if (cnt % 10 == 0)
 		{
+			server->CheckAcceptTimeout();
 			server->CheckRecvTimeout();
 		}
 
 		server->Monitoring();
 
-		server->CheckAcceptTimeout();
-
 		cnt++;
 
-		Sleep(1'000);
+		//Sleep(1'000);
+		tickController.Update();
 	}
 }
 
-void LanServer::CheckAcceptTimeout()
+void LanServer_Lock::CheckAcceptTimeout()
 {
 	std::vector<uint64_t> timeoutSessionIds;
 
@@ -119,7 +122,7 @@ void LanServer::CheckAcceptTimeout()
 
 			int64_t timeDiff = GetTickCount64() - session->acceptTime_;
 
-			if (timeDiff > ACCEPT_TIMEOUT_MS)
+			if (timeDiff > acceptTimeoutMs)
 			{
 				count_timeout_++;
 				timeoutSessionIds.push_back(session->sessionId_);
@@ -133,17 +136,17 @@ void LanServer::CheckAcceptTimeout()
 	}
 }
 
-void LanServer::CheckRecvTimeout()
+void LanServer_Lock::CheckRecvTimeout()
 {
 
 }
 
-uint64_t LanServer::GetSessionId(uint64_t sessionId)
+uint64_t LanServer_Lock::GetSessionId(uint64_t sessionId)
 {
 	return sessionId & SESSION_ID_MASK;
 }
 
-int LanServer::GetSessionIndex(uint64_t sessionId)
+int LanServer_Lock::GetSessionIndex(uint64_t sessionId)
 {
 	return static_cast<int>((sessionId & SESSION_INDEX_MASK) >> SESSION_INDEX_SHIFT);
 }

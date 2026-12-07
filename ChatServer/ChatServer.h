@@ -1,14 +1,23 @@
 #pragma once
+#pragma comment(lib, "mysqlcppconn.lib")
+#pragma comment(lib, "hiredis.lib")
+
 #include <list>
 #include <unordered_map>
 
 #include "Network/NetServer.h"
 #include "Utils/Packet.h"
 #include "Utils/MemoryPool.h"
+#include "Database/MySQL.h"
+#include "Database/Redis.h"
 
 #include "CommonProtocol.h"
+#include "RpcModule.h"
 #include "RPC/RpcStub.h"
 #include "Rpc/RpcProxy.h"
+
+#include "MonitorClient.h"
+#include "Utils/Monitor.h"
 
 
 class ChatServer : public NetServer, public RpcStub
@@ -41,7 +50,18 @@ private:
 	void OnAccept(uint64_t sessionId) override;
 	void OnRelease(uint64_t sessionId) override;
 	void OnRecv(uint64_t sessionId, Packet* packet) override;
+
+	// ===================================================================================== //
+	// Monitor
+	// ===================================================================================== //
+private:
+
 	void Monitoring() override;
+
+	CpuUsage cpuUsage;
+	Monitor monitor{"ChatServer"};
+
+	MonitorClient monitorClient_;
 
 	// ===================================================================================== //
 	// Player
@@ -67,14 +87,15 @@ private:
 	enum PROTOCOL
 	{
 		NETWORK_PACKET = 0,
+
 		IN_REMOVE_PLAYER = 2,
 	};
 
 	void RemovePlayer(uint64_t sessionId);
-	bool IN_RemovePlayer(uint64_t sessionId);
+	bool IN_CHAT_REMOVE_PLAYER(uint64_t sessionId);
 
-	std::atomic<int> tps_contents_ = 0;
-	std::atomic<int> tps_IN_RemovePlayer_ = 0;
+	std::atomic<int> tps_update_ = 0;
+	std::atomic<int> tps_IN_REMOVE_PLAYER_ = 0;
 	std::atomic<int> count_dupLogin_ = 0;
 
 	// ===================================================================================== //
@@ -82,15 +103,17 @@ private:
 	// ===================================================================================== //
 private:
 
-	bool CS_ReqEnterServer(uint64_t sessionId, int64_t playerId, Email& email, Nickname& nickname, SessionKey& sessionKey) override;
-	bool CS_ReqSectorMove(uint64_t sessionId, int64_t playerId, ushort sectorX, ushort sectorY) override;
-	bool CS_ReqChat(uint64_t sessionId, int64_t playerId, Chat& chat) override;
-	bool CS_ReqHeartbeat(uint64_t sessionId) override;
+	bool CS_CHAT_REQ_LOGIN(uint64_t sessionId, int64_t playerId, Email& email, Nickname& nickname, SessionKey& sessionKey) override;
+	bool CS_CHAT_REQ_SECTOR_MOVE(uint64_t sessionId, int64_t playerId, ushort sectorX, ushort sectorY) override;
+	bool CS_CHAT_REQ_CHAT(uint64_t sessionId, int64_t playerId, Chat& chat) override;
+	bool CS_CHAT_REQ_HEARTBEAT(uint64_t sessionId) override;
+
+	RpcProxy rpc_;
 
 	// ===================================================================================== //
 	// Message
 	// ===================================================================================== //
-protected:
+private:
 
 	struct Message
 	{
@@ -115,4 +138,15 @@ protected:
 	std::thread contentsThread_;
 	MemoryPoolTls<Message> messagePool_;
 	LockFreeQueue<Message*> messageQueue_;
+
+	// ===================================================================================== //
+	// DB
+	// ===================================================================================== //
+private:
+
+	// TODO: recursive?
+	std::mutex dbReadLock_;
+
+	MySQLTls mysql_;
+	RedisTls redis_;
 };

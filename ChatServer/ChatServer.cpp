@@ -1,5 +1,4 @@
 #include "ChatServer.h"
-#include "RpcModule.h"
 #include "Utils/Logger.h"
 #include "Utils/Profiler.h"
 
@@ -16,10 +15,12 @@ void ChatServer::Player::Initialize(uint64_t sessionId, int64_t playerId, Email&
 
 ChatServer::ChatServer()
 {
-	g_Proxy.owner_ = this;
-	g_Dispatcher.stub_ = this;
+	rpc_.owner_ = this;
+	rpcDispatcher_.stub_ = this;
 
 	contentsThread_ = std::thread(ContentsThread, this);
+
+	//monitorClient_.Connect("127.0.0.1", 10002);
 }
 
 ChatServer::~ChatServer()
@@ -56,45 +57,65 @@ void ChatServer::OnRecv(uint64_t sessionId, Packet* packet)
 void ChatServer::Monitoring()
 {
 	int tps_accept = tps_accept_.exchange(0);
-	int tps_contents = tps_contents_.exchange(0);
 	int tps_recv = tps_recv_.exchange(0);
 	int tps_send = tps_send_.exchange(0);
+	int tps_update = tps_update_.exchange(0);
 
-	int tps_SS_RemovePlayer = tps_IN_RemovePlayer_.exchange(0);
-	int tps_CS_ReqEnterServer = tps_CS_ReqEnterServer_.exchange(0);
-	int tps_CS_ReqSectorMove = tps_CS_ReqSectorMove_.exchange(0);
-	int tps_CS_ReqChat = tps_CS_ReqChat_.exchange(0);
+	int tps_CS_CHAT_REQ_LOGIN = tps_CS_CHAT_REQ_LOGIN_.exchange(0);
+	int tps_CS_CHAT_REQ_SECTOR_MOVE = tps_CS_CHAT_REQ_SECTOR_MOVE_.exchange(0);
+	int tps_CS_CHAT_REQ_CHAT = tps_CS_CHAT_REQ_CHAT_.exchange(0);
+	int tps_IN_REMOVE_PLAYER = tps_IN_REMOVE_PLAYER_.exchange(0);
 
 	printf("-------------------------\n");
 	printf("        CHAT SERVER\n");
 	printf("-------------------------\n");
 
 	printf("%14s : %8d\n", "Session", sessionCount_.load());
-	//printf("%14s : %8d\n\n", "Player", playerCount_);
-	printf("%14s : %8d\n\n", "Player", static_cast<int>(playerMap_.size()));
-
+	printf("%14s : %8d\n", "Player", static_cast<int>(playerMap_.size()));
 	printf("%14s : %8d\n", "Accept", count_accept_.load());
 	printf("%14s : %8d\n", "Discon", count_disconnect_.load());
 	printf("%14s : %8d\n", "DupLogin", count_dupLogin_.load());
 	printf("%14s : %8d\n", "AcptTimeout", count_accept_timeout_.load());
 	printf("%14s : %8d\n", "IdleTimeout", count_recv_timeout_.load());
-	printf("%14s : %8d\n", "TimeRecvMax", static_cast<int>(timeRecvMax_));
-
-	//printf("%14s : %8d\n", "MessageQ", messageQueue_.Size());
-	printf("%14s : %8d / %2d\n\n", "Worker", count_worker_.load(), workerMax_);
+	printf("%14s : %8d\n", "RecvTimeMax", static_cast<int>(firstRecvTimeMax_));
+	printf("%14s : %8d / %2d\n", "Worker", count_worker_.load(), workerMax_);
+	printf("%14s : %8d\n\n", "MessageQ", messageQueue_.Size());
 
 	printf("%14s : %8d\n", "Accept TPS", tps_accept);
-	printf("%14s : %8d\n", "Contents TPS", tps_contents);
-	printf("%14s : %8d\n", "Remove", tps_SS_RemovePlayer);
-	printf("%14s : %8d\n", "Recv TPS", tps_recv);
-	printf("%14s : %8d\n", "Enter", tps_CS_ReqEnterServer);
-	printf("%14s : %8d\n", "Move", tps_CS_ReqSectorMove);
-	printf("%14s : %8d\n", "Chat", tps_CS_ReqChat);
-	printf("%14s : %8d\n\n", "Send TPS", tps_send);
+	printf("%14s : %8d\n", "RecvM TPS", tps_recv);
+	printf("%14s : %8d\n", "SendM TPS", tps_send);
+	printf("%14s : %8d\n", "UpdateM TPS", tps_update);
+	printf("%14s : %8d\n", "Login", tps_CS_CHAT_REQ_LOGIN);
+	printf("%14s : %8d\n", "Move", tps_CS_CHAT_REQ_SECTOR_MOVE);
+	printf("%14s : %8d\n", "Chat", tps_CS_CHAT_REQ_CHAT);
+	printf("%14s : %8d\n\n", "Remove", tps_IN_REMOVE_PLAYER);
 
 	printf("%14s : %8d\n", "Packet Pool", packetPool_.Capacity());
-	//printf("%14s : %8d\n", "Message Pool", messagePool_.Capacity());
+	printf("%14s : %8d\n", "Message Pool", messagePool_.Capacity());
 	printf("%14s : %8d\n\n", "Player Pool", playerPool_.Capacity());
+
+	cpuUsage.UpdateCpuTime();
+	monitor.Update();
+
+	printf("%14s : %8.2f %% / U %5.2f %% / K %5.2f %%\n",
+		"Process CPU", cpuUsage.ProcessTotal(),
+		cpuUsage.ProcessUser(), cpuUsage.ProcessKernel());
+
+	printf("%14s : %8.2f MB\n",
+		"Private Mem", monitor.PrivateMemoryMB());
+
+	printf("%14s : %8.2f KB/s\n", "Network Recv", monitor.NetworkRecvKB());
+	printf("%14s : %8.2f KB/s\n\n", "Network Send", monitor.NetworkSendKB());
+
+	int t = static_cast<int>(time(nullptr));
+
+	//monitorClient_.SS_MONITOR_REQ_UPDATE(0, dfMONITOR_DATA_TYPE_CHAT_SERVER_CPU, static_cast<int>(cpuUsage.ProcessTotal()), t);
+	//monitorClient_.SS_MONITOR_REQ_UPDATE(0, dfMONITOR_DATA_TYPE_CHAT_SERVER_MEM, static_cast<int>(monitor.PrivateMemoryMB()), t);
+	//monitorClient_.SS_MONITOR_REQ_UPDATE(0, dfMONITOR_DATA_TYPE_CHAT_SESSION, sessionCount_.load(), t);
+	//monitorClient_.SS_MONITOR_REQ_UPDATE(0, dfMONITOR_DATA_TYPE_CHAT_PLAYER, static_cast<int>(playerMap_.size()), t);
+	//monitorClient_.SS_MONITOR_REQ_UPDATE(0, dfMONITOR_DATA_TYPE_CHAT_UPDATE_TPS, tps_update, t);
+	//monitorClient_.SS_MONITOR_REQ_UPDATE(0, dfMONITOR_DATA_TYPE_CHAT_PACKET_POOL, packetPool_.Capacity(), t);
+	//monitorClient_.SS_MONITOR_REQ_UPDATE(0, dfMONITOR_DATA_TYPE_CHAT_UPDATEMSG_POOL, messagePool_.Capacity(), t);
 }
 
 void ChatServer::ContentsThread(ChatServer* server)
@@ -120,7 +141,7 @@ void ChatServer::ProcessMessageQueue()
 		ushort protocol = message->protocol_;
 		ushort type = message->type_;
 
-		tps_contents_++;
+		tps_update_++;
 
 		ProcessPacket(sessionId, packet, protocol, type);
 
@@ -141,15 +162,15 @@ void ChatServer::ProcessPacket(uint64_t sessionId, Packet* packet, unsigned shor
 	{
 	case NETWORK_PACKET:
 
-		success = g_Dispatcher.DispatchPacket(sessionId, packet, type);
+		success = rpcDispatcher_.DispatchPacket(sessionId, packet, type);
 		break;
 
 	case IN_REMOVE_PLAYER:
 
-		tps_IN_RemovePlayer_++;
-		success = IN_RemovePlayer(sessionId);
+		tps_IN_REMOVE_PLAYER_++;
+		success = IN_CHAT_REMOVE_PLAYER(sessionId);
 		break;
-
+		
 	default:
 
 		__debugbreak();

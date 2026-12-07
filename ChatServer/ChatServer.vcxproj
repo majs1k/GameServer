@@ -138,6 +138,7 @@
   <ItemGroup>
     <ClInclude Include="ChatServer.h" />
     <ClInclude Include="CommonProtocol.h" />
+    <ClInclude Include="MonitorClient.h" />
     <ClInclude Include="RpcModule.h" />
   </ItemGroup>
   <ItemGroup>

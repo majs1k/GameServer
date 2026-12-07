@@ -41,6 +41,9 @@
     <ClInclude Include="RpcModule.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="MonitorClient.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <None Include="chatconfig.json" />

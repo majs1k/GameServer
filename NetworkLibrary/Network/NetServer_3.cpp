@@ -71,7 +71,7 @@ void NetServer::CompleteRecv(Session* session, int numOfBytes)
 	{
 		int64_t timeDiff =  GetTickCount64() - session->acceptTime_;
 		
-		timeRecvMax_ = max(timeRecvMax_, timeDiff);
+		firstRecvTimeMax_ = max(firstRecvTimeMax_, timeDiff);
 	}
 
 	session->lastRecvTime_ = GetTickCount64();
@@ -97,7 +97,7 @@ void NetServer::CompleteRecv(Session* session, int numOfBytes)
 		session->recvQueue_.Peek((char*)&header, sizeof(header));
 
 		/// 헤더 코드 확인
-		if (header.code_ != NET_CODE)
+		if (header.code_ != PACKET_CODE)
 		{
 			//LOG("NETWORK", ELOG::ERROR_LEVEL, "recv code error / id=0x%016llx", session->sessionId_);
 			ReleaseSession(session);
@@ -142,18 +142,15 @@ void NetServer::CompleteRecv(Session* session, int numOfBytes)
 		/// rpc x group o
 		if (session->group_)
 		{
-			unsigned short type;
-			*packet >> type;
-
 			bool success;
 			Group* oldGroup = session->group_;
 
 			oldGroup->Lock();
 
-			success = oldGroup->OnGroupRecv(session->sessionId_, packet, type);
+			/// 이 안에서 Disconnect() 실행되어도, 여기서 반환될떄까지 ReleaseSession() 불가
+			oldGroup->OnGroupRecv(session->sessionId_, packet);
 
-			/// 이렇게 체크하는 방식이 플래그보다 나아보임
-			/// 사용자가 같은 그룹으로 Move하는 미친짓 방지됨
+			/// 사용자가 같은 그룹으로 Move 방지
 			Group* newGroup = session->group_;
 
 			if (oldGroup != session->group_)
@@ -172,11 +169,6 @@ void NetServer::CompleteRecv(Session* session, int numOfBytes)
 			{
 				oldGroup->Unlock();
 			}
-
-			if (!success)
-			{
-				Disconnect(session->sessionId_);
-			}
 		}
 		/// rpc x group x
 		else
@@ -184,15 +176,14 @@ void NetServer::CompleteRecv(Session* session, int numOfBytes)
 			OnRecv(session->sessionId_, packet);
 		}
 
-
 		/// rpc o
 		//unsigned short type;
 		//*packet >> type;
 
 		//bool success;
-		//tps_contents_++;
+		//tps_update_++;
 
-		//success = dispatcher_.DispatchPacket(session->sessionId_, packet, type);
+		//success = rpcDispatcher_.DispatchPacket(session->sessionId_, packet, type);
 
 		//if (!success)
 		//{
@@ -203,7 +194,6 @@ void NetServer::CompleteRecv(Session* session, int numOfBytes)
 	}
 
 	int c = InterlockedIncrement(&session->ioCount_);
-	//LOG("NETWORK", ELOG::ERROR_LEVEL, "WSARecv() id=0x%016llx / iocount=%d", session->sessionId_, c);
 
 	RecvPost(session);
 	ReleaseSession(session);
@@ -361,7 +351,7 @@ void NetServer::CompleteRecv(Session* session, int numOfBytes)
 //		}
 //	}
 //
-//	/// TODO: 삭제
+//	// TODO: 삭제
 //	//while (1)
 //	//{
 //	//	if (remainBytes < headerSize)
@@ -466,7 +456,6 @@ void NetServer::SendPost(Session* session)
 	}
 
 	int c = InterlockedIncrement(&session->ioCount_);
-	//LOG("NETWORK", ELOG::ERROR_LEVEL, "WSASend() id=0x%016llx / iocount=%d",session->sessionId_, c);
 
 	int retval = WSASend(session->socket_, wsaBuf, count, nullptr, 0, (WSAOVERLAPPED*)&(session->sendOverlapped_), NULL);
 
@@ -527,7 +516,6 @@ void NetServer::CompleteSend(Session* session, int numOfBytes)
 void NetServer::ReleaseSession(Session* session)
 {
 	int c = InterlockedDecrement(&session->ioCount_);
-	//LOG("NETWORK", ELOG::ERROR_LEVEL, "Release() id=0x%016llx / iocount=%d", session->sessionId_, c);
 
 	if (c == 0)
 	{

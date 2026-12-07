@@ -1,0 +1,28 @@
+
+CS_CHAT_REQ_LOGIN(int64_t playerId, Email& email, Nickname& nickname, SessionKey& sessionKey)				1
+
+SC_CHAT_RES_LOGIN(byte status, int64_t playerId)															2
+
+CS_CHAT_REQ_SECTOR_MOVE(int64_t playerId, ushort sectorX, ushort sectorY)									3
+
+SC_CHAT_RES_SECTOR_MOVE(int64_t playerId, ushort sectorX, ushort sectorY)									4
+
+CS_CHAT_REQ_CHAT(int64_t playerId, Chat& chat)																5
+
+SC_CHAT_RES_CHAT(int64_t playerId, Email& email, Nickname& nickname, Chat& chat)							6
+
+CS_CHAT_REQ_HEARTBEAT()																						7
+
+CS_LOGIN_REQ_LOGIN(int64_t userId, SessionKey& sessionKey)													101
+
+SC_LOGIN_RES_LOGIN(int64_t userId, byte status, Email& email, Nickname& nickname, IpAddress& gameServerIp, ushort gameServerPort, IpAddress& chatServerIp, ushort chatServerPort)	102
+
+SS_MONITOR_REQ_LOGIN(int serverNo)																			20001
+		
+SS_MONITOR_REQ_UPDATE(byte dataType, int dataValue, int timeStamp) 											20002
+		
+CS_MONITOR_REQ_TOOL_LOGIN(MonitorLoginKey& loginKey) 														25001
+		
+SC_MONITOR_RES_TOOL_LOGIN(byte status) 																		25002
+		
+SC_MONITOR_RES_TOOL_UPDATE(byte serverNo, byte dataType, int dataValue, int timeStamp) 						25003

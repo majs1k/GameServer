@@ -1,4 +1,5 @@
-#include "CommonProtocol.h"
+#include "RpcModule.h"
+#include "Network/NetServer.h"
 #include "Utils/CommonUtility.h"
 
 Email::Email(const std::string& email)
@@ -15,15 +16,15 @@ Nickname::Nickname(const std::string& nickname)
 	wcscpy_s(nickname_, 20, ws.c_str());
 }
 
-Chat::Chat(const wchar_t* chat)
-{
-	wcscpy_s(chat_, 100, chat);
-	len_ = static_cast<short>(wcslen(chat_) * sizeof(wchar_t));
-}
-
 IpAddress::IpAddress(const std::string& ipAddress)
 {
 	std::wstring ws = StringToWString(ipAddress);
 
 	wcscpy_s(ipAddress_, 16, ws.c_str());
 }
+
+
+// 컨텐츠 구조체들의 패킷 전역 오버로딩을 포함해야 해서 무조건 cpp파일이 나올수 밖에 없음
+#include "RPC/RpcProxy.cpp"
+#include "RPC/RpcStub.cpp"
+#include "RPC/RpcDispatcher.cpp"

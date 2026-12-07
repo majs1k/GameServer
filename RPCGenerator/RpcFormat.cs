@@ -18,8 +18,6 @@ public:
 
     NetServer* owner_;
 }};
-
-inline RpcProxy g_Proxy;
 ";
 
         public static string proxyHeaderFunc =
@@ -43,8 +41,7 @@ void RpcProxy::{0}(uint64_t sessionId{1})
 ";
 
         public static string proxyCppHeader =
-@"#include ""../Network/NetServer.h""
-#include ""RpcProxy.h""
+@"#include ""RpcProxy.h""
 #include ""../Utils/Packet.h""
 ";
 
@@ -129,8 +126,6 @@ public:
 
     RpcStub* stub_;
 }};
-
-inline RpcDispatcher g_Dispatcher;
 ";
 
         public static string dispatcherCppHeader =

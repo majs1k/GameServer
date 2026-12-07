@@ -1,14 +1,13 @@
 #include "ChatServer.h"
-#include "RpcModule.h"
 #include "RPC/RpcProxy.h"
 #include "Utils/Logger.h"
 #include "Utils/Profiler.h"
 
 
-bool ChatServer::CS_ReqEnterServer(uint64_t sessionId, int64_t playerId, Email& email, Nickname& nickname, SessionKey& sessionKey)
+bool ChatServer::CS_CHAT_REQ_LOGIN(uint64_t sessionId, int64_t playerId, Email& email, Nickname& nickname, SessionKey& sessionKey)
 {
 	//{
-	//	std::lock_guard<std::recursive_mutex> lock(dbReadLock_);
+	//	std::lock_guard<std::mutex> lock(dbReadLock_);
 
 	//	std::string token;
 
@@ -34,7 +33,7 @@ bool ChatServer::CS_ReqEnterServer(uint64_t sessionId, int64_t playerId, Email& 
 
 	if (it != sessionIdToPlayer_.end())
 	{
-		g_Proxy.SC_ResEnterServer(sessionId, ELOGIN::FAIL, playerId);
+		rpc_.SC_CHAT_RES_LOGIN(sessionId, dfLOGIN_STATUS_FAIL, playerId);
 		return true;
 	}
 
@@ -67,11 +66,11 @@ bool ChatServer::CS_ReqEnterServer(uint64_t sessionId, int64_t playerId, Email& 
 	sessionIdToPlayer_.insert({ player->sessionId_ , player });
 	playerMap_.insert({ playerId, player });
 
-	g_Proxy.SC_ResEnterServer(sessionId, ELOGIN::SUCCESS, playerId);
+	rpc_.SC_CHAT_RES_LOGIN(sessionId, dfLOGIN_STATUS_OK, playerId);
 	return true;
 }
 
-bool ChatServer::CS_ReqSectorMove(uint64_t sessionId, int64_t playerId, ushort sectorX, ushort sectorY)
+bool ChatServer::CS_CHAT_REQ_SECTOR_MOVE(uint64_t sessionId, int64_t playerId, ushort sectorX, ushort sectorY)
 {
 	auto it = sessionIdToPlayer_.find(sessionId);
 
@@ -113,11 +112,11 @@ bool ChatServer::CS_ReqSectorMove(uint64_t sessionId, int64_t playerId, ushort s
 
 	sector_[player->sectorY_][player->sectorX_].push_back(player);
 
-	g_Proxy.SC_ResSectorMove(sessionId, player->playerId_, player->sectorX_, player->sectorY_);
+	rpc_.SC_CHAT_RES_SECTOR_MOVE(sessionId, player->playerId_, player->sectorX_, player->sectorY_);
 	return true;
 }
 
-bool ChatServer::CS_ReqChat(uint64_t sessionId, int64_t playerId, Chat& chat)
+bool ChatServer::CS_CHAT_REQ_CHAT(uint64_t sessionId, int64_t playerId, Chat& chat)
 {
 	auto it = sessionIdToPlayer_.find(sessionId);
 
@@ -161,7 +160,7 @@ bool ChatServer::CS_ReqChat(uint64_t sessionId, int64_t playerId, Chat& chat)
 	}
 
 	/// packet 재활용
-	g_Proxy.SC_ResChat(sessionIds, player->playerId_, player->email_, player->nickname_, chat);
+	rpc_.SC_CHAT_RES_CHAT(sessionIds, player->playerId_, player->email_, player->nickname_, chat);
 
 	/// 디버깅
 	//if (chat.chat_[0] == L'=')
@@ -173,7 +172,7 @@ bool ChatServer::CS_ReqChat(uint64_t sessionId, int64_t playerId, Chat& chat)
 	return true;
 }
 
-bool ChatServer::CS_ReqHeartbeat(uint64_t sessionId)
+bool ChatServer::CS_CHAT_REQ_HEARTBEAT(uint64_t sessionId)
 {
 	// 세션에서 타임아웃 체크하므로 아무것도 할거 없음
 	return true;

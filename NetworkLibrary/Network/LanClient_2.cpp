@@ -19,7 +19,7 @@ bool LanClient::SendPacket(uint64_t sessionId, Packet* packet)
 	// HACK: 헤더 변경시 수정
 	packet->SetLanHeader();
 
-	if (session_->sendQueue_.size() >= SEND_SIZE)
+	if (session_->sendQueue_.Size() >= SEND_SIZE)
 	{
 		Disconnect(sessionId);
 		return false;
@@ -31,12 +31,9 @@ bool LanClient::SendPacket(uint64_t sessionId, Packet* packet)
 
 	/// Packet* 링버퍼 용도
 	packet->AddRef();
-	session_->sendQueue_.push(packet);
+	session_->sendQueue_.Enqueue(packet);
 
-	//SendPost(session);
-
-	InterlockedIncrement(&session_->ioCount_);
-	PostQueuedCompletionStatus(iocp_, 0, (ULONG_PTR)session_, nullptr);
+	SendPost(session_);
 
 	return true;
 }

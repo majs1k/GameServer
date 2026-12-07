@@ -12,7 +12,7 @@
 #include <Windows.h>
 
 
-LanServer::Session::Session()
+LanServer_Lock::Session::Session()
 {
 	acceptOverlapped_.type_ = IO_TYPE::ACCEPT;
 	sendOverlapped_.type_ = IO_TYPE::SEND;
@@ -21,12 +21,12 @@ LanServer::Session::Session()
 	//recvPacket_ = packetPool_.Alloc();
 }
 
-LanServer::Session::~Session()
+LanServer_Lock::Session::~Session()
 {
 	//packetPool_.Free(recvPacket_);
 }
 
-void LanServer::Session::Initialize(uint64_t sessionId, std::string& ip, int port)
+void LanServer_Lock::Session::Initialize(uint64_t sessionId, std::string& ip, int port)
 {
 	//socket_ = socket;
 	sessionId_ = sessionId;
@@ -45,7 +45,7 @@ void LanServer::Session::Initialize(uint64_t sessionId, std::string& ip, int por
 	//recvPacket_ = packet;
 }
 
-void LanServer::Session::Clear()
+void LanServer_Lock::Session::Clear()
 {
 	while (1)
 	{
@@ -72,7 +72,7 @@ void LanServer::Session::Clear()
 	}
 }
 
-LanServer::LanServer()
+LanServer_Lock::LanServer_Lock()
 {
 	WSADATA wsa;
 
@@ -82,12 +82,12 @@ LanServer::LanServer()
 	}
 }
 
-LanServer::~LanServer()
+LanServer_Lock::~LanServer_Lock()
 {
 	WSACleanup();
 }
 
-bool LanServer::Start(std::string ip, int port, int sessionMax, int concurrentMax, int workerMax)
+bool LanServer_Lock::Start(std::string ip, int port, int sessionMax, int concurrentMax, int workerMax)
 {
 	serverIp_ = ip;
 	serverPort_ = port;
@@ -96,6 +96,9 @@ bool LanServer::Start(std::string ip, int port, int sessionMax, int concurrentMa
 	concurrentMax_ = concurrentMax;
 	workerMax_ = workerMax;
 	count_worker_ = workerMax_;
+
+	acceptTimeoutMs = g_Config.GetInt("TIMEOUT") * 1000;
+	recvTimeoutMs = g_Config.GetInt("TIMEOUT") * 1000;
 
 	listenSocket_ = socket(AF_INET, SOCK_STREAM, 0);
 	if (listenSocket_ == INVALID_SOCKET)
@@ -200,7 +203,7 @@ bool LanServer::Start(std::string ip, int port, int sessionMax, int concurrentMa
 	return true;
 }
 
-void LanServer::Stop()
+void LanServer_Lock::Stop()
 {
 	// accept thread Á¾·á
 	closesocket(listenSocket_);
@@ -233,12 +236,12 @@ void LanServer::Stop()
 	LOG("NETWORK", ELOG::SYSTEM_LEVEL, "server stop");
 }
 
-void LanServer::AcceptThread(LanServer* server)
+void LanServer_Lock::AcceptThread(LanServer_Lock* server)
 {
 	server->AcceptFunc();
 }
 
-void LanServer::AcceptFunc()
+void LanServer_Lock::AcceptFunc()
 {
 	while (1)
 	{
@@ -259,7 +262,7 @@ void LanServer::AcceptFunc()
 	}
 }
 
-void LanServer::CompleteAccept(SOCKET socket)
+void LanServer_Lock::CompleteAccept(SOCKET socket)
 {
 	tps_accept_++;
 	count_accept_++;
@@ -311,7 +314,7 @@ void LanServer::CompleteAccept(SOCKET socket)
 	}
 }
 
-void LanServer::AcceptPost(Session* session)
+void LanServer_Lock::AcceptPost(Session* session)
 {
 	ZeroMemory(&session->acceptOverlapped_.overlapped_, sizeof(WSAOVERLAPPED));
 
@@ -336,7 +339,7 @@ void LanServer::AcceptPost(Session* session)
 	}
 }
 
-void LanServer::CompleteAccept(Session* session)
+void LanServer_Lock::CompleteAccept(Session* session)
 {
 	tps_accept_++;
 	count_accept_++;
@@ -372,14 +375,14 @@ void LanServer::CompleteAccept(Session* session)
 	RecvPost(session);
 }
 
-unsigned int __stdcall LanServer::WorkerThread(void* param)
+unsigned int __stdcall LanServer_Lock::WorkerThread(void* param)
 {
-	LanServer* server = (LanServer*)param;
+	LanServer_Lock* server = (LanServer_Lock*)param;
 	server->WorkerFunc();
 	return 0;
 }
 
-void LanServer::WorkerFunc()
+void LanServer_Lock::WorkerFunc()
 {
 	DWORD numOfBytes;
 	Session* session;

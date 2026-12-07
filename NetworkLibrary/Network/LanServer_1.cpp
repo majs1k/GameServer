@@ -99,6 +99,9 @@ bool LanServer::Start(std::string ip, int port, int sessionMax, int concurrentMa
 	workerMax_ = workerMax;
 	count_worker_ = workerMax_;
 
+	acceptTimeoutMs = g_Config.GetInt("TIMEOUT") * 1000;
+	recvTimeoutMs = g_Config.GetInt("TIMEOUT") * 1000;
+
 	listenSocket_ = socket(AF_INET, SOCK_STREAM, 0);
 	if (listenSocket_ == INVALID_SOCKET)
 	{
@@ -220,13 +223,6 @@ void LanServer::Stop()
 	{
 		CloseHandle(workerThreads_[i]);
 	}
-
-	/// TODO: 昏力
-	// 技记甘 沥府
-	//for (auto& session : sessionMap_)
-	//{
-	//	delete session.second;
-	//}
 
 	for (int i = 0; i < sessionMax_; i++)
 	{

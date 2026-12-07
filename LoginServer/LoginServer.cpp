@@ -1,15 +1,16 @@
 #include "LoginServer.h"
-#include "RpcModule.h"
 #include "Utils/Logger.h"
 #include "Utils/Profiler.h"
 
 
 LoginServer::LoginServer()
 {
-	g_Proxy.owner_ = this;
-	g_Dispatcher.stub_ = this;
+	rpc_.owner_ = this;
+	rpcDispatcher_.stub_ = this;
 
 	CreateTable();
+
+	//monitorClient_.Connect("127.0.0.1", 10002);
 }
 
 LoginServer::~LoginServer()
@@ -31,13 +32,24 @@ void LoginServer::OnRelease(uint64_t sessionId)
 
 void LoginServer::OnRecv(uint64_t sessionId, Packet* packet)
 {
+	unsigned short type;
+	*packet >> type;
+
+	bool success;
+	tps_update_++;
+
+	success = rpcDispatcher_.DispatchPacket(sessionId, packet, type);
+
+	if (!success)
+	{
+		Disconnect(sessionId);
+	}
 }
 
 void LoginServer::Monitoring()
 {
 	int tps_accept = tps_accept_.exchange(0);
-	int tps_contents = tps_contents_.exchange(0);
-	int count_loginWait = count_loginWait_.exchange(0);
+	int tps_update = tps_update_.exchange(0);
 	int tps_recv = tps_recv_.exchange(0);
 	int tps_send = tps_send_.exchange(0);
 
@@ -49,17 +61,41 @@ void LoginServer::Monitoring()
 
 	printf("%14s : %8d\n", "Accept", count_accept_.load());
 	printf("%14s : %8d\n", "Discon", count_disconnect_.load());
-	printf("%14s : %8d\n", "Timeout", count_timeout_.load());
+	printf("%14s : %8d\n", "AcptTimeout", count_accept_timeout_.load());
+	printf("%14s : %8d\n", "IdleTimeout", count_recv_timeout_.load());
+	printf("%14s : %8d\n", "TimeRecvMax", static_cast<int>(firstRecvTimeMax_));
 	printf("%14s : %8d / %2d\n\n", "Worker", count_worker_.load(), workerMax_);
 
 	printf("%14s : %8d\n", "Accept TPS", tps_accept);
-	printf("%14s : %8d\n", "Login TPS", tps_contents);
-	printf("%14s : %8d\n", "Wait Thread", count_loginWait);
-	printf("%14s : %8d\n", "Login avg(ms)", 10);
-	printf("%14s : %8d\n", "Recv TPS", tps_recv);
-	printf("%14s : %8d\n\n", "Send TPS", tps_send);
+	printf("%14s : %8d\n", "Update TPS", tps_update);
+	printf("%14s : %8d\n", "Wait Thread", count_loginWait_.load());
+	//printf("%14s : %8d\n", "Login avg(ms)", 10);
+	printf("%14s : %8d\n", "RecvM TPS", tps_recv);
+	printf("%14s : %8d\n\n", "SendM TPS", tps_send);
 
 	printf("%14s : %8d\n\n", "Packet Pool", packetPool_.Capacity());
+
+
+	cpuUsage.UpdateCpuTime();
+	monitor.Update();
+
+	printf("%14s : %8.2f %% / U %5.2f %% / K %5.2f %%\n",
+		"Process CPU", cpuUsage.ProcessTotal(),
+		cpuUsage.ProcessUser(), cpuUsage.ProcessKernel());
+
+	printf("%14s : %8.2f MB\n",
+		"Private Mem", monitor.PrivateMemoryMB());
+
+	printf("%14s : %8.2f KB/s\n", "Network Recv", monitor.NetworkRecvKB());
+	printf("%14s : %8.2f KB/s\n\n", "Network Send", monitor.NetworkSendKB());
+
+	int t = static_cast<int>(time(nullptr));
+
+	//monitorClient_.SS_MONITOR_REQ_UPDATE(0, dfMONITOR_DATA_TYPE_LOGIN_SERVER_CPU, static_cast<int>(cpuUsage.ProcessTotal()), t);
+	//monitorClient_.SS_MONITOR_REQ_UPDATE(0, dfMONITOR_DATA_TYPE_LOGIN_SERVER_MEM, static_cast<int>(monitor.PrivateMemoryMB()), t);
+	//monitorClient_.SS_MONITOR_REQ_UPDATE(0, dfMONITOR_DATA_TYPE_LOGIN_SESSION, sessionCount_.load(), t);
+	//monitorClient_.SS_MONITOR_REQ_UPDATE(0, dfMONITOR_DATA_TYPE_LOGIN_AUTH_TPS, tps_update, t);
+	//monitorClient_.SS_MONITOR_REQ_UPDATE(0, dfMONITOR_DATA_TYPE_LOGIN_PACKET_POOL, packetPool_.Capacity(), t);
 }
 
 void LoginServer::CreateTable()

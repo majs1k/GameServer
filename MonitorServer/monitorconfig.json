@@ -1,0 +1,19 @@
+{
+  "IP": "0.0.0.0",
+  "PORT": 20022,
+  "SESSION_MAX": 20000,
+  "CONCURRENT_MAX": 1,
+  "WORKER_MAX": 1,
+
+  "PACKET_CODE": 109,
+  "PACKET_KEY": 30,
+  "TIMEOUT": 10000000,
+
+  "MYSQL_HOST": "tcp://127.0.0.1:3306",
+  "MYSQL_USER": "root",
+  "MYSQL_PASSWORD": "1234",
+  "MYSQL_SCHEMA": "test",
+
+  "REDIS_HOST": "127.0.0.1",
+  "REDIS_PORT": 6379
+}

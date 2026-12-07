@@ -9,7 +9,7 @@ bool RpcDispatcher::DispatchPacket(uint64_t sessionId, Packet* packet, unsigned 
     {
     case 1:
     {
-        stub_->tps_CS_ReqEnterServer_++;
+        stub_->tps_CS_CHAT_REQ_LOGIN_++;
 
 		int64_t playerId;
 		Email email;
@@ -21,11 +21,11 @@ bool RpcDispatcher::DispatchPacket(uint64_t sessionId, Packet* packet, unsigned 
         if (packet->IsError())
             return false;
 
-        return stub_->CS_ReqEnterServer(sessionId, playerId, email, nickname, sessionKey);
+        return stub_->CS_CHAT_REQ_LOGIN(sessionId, playerId, email, nickname, sessionKey);
     }
     case 2:
     {
-        stub_->tps_SC_ResEnterServer_++;
+        stub_->tps_SC_CHAT_RES_LOGIN_++;
 
 		byte status;
 		int64_t playerId;
@@ -35,11 +35,11 @@ bool RpcDispatcher::DispatchPacket(uint64_t sessionId, Packet* packet, unsigned 
         if (packet->IsError())
             return false;
 
-        return stub_->SC_ResEnterServer(sessionId, status, playerId);
+        return stub_->SC_CHAT_RES_LOGIN(sessionId, status, playerId);
     }
     case 3:
     {
-        stub_->tps_CS_ReqSectorMove_++;
+        stub_->tps_CS_CHAT_REQ_SECTOR_MOVE_++;
 
 		int64_t playerId;
 		ushort sectorX;
@@ -50,11 +50,11 @@ bool RpcDispatcher::DispatchPacket(uint64_t sessionId, Packet* packet, unsigned 
         if (packet->IsError())
             return false;
 
-        return stub_->CS_ReqSectorMove(sessionId, playerId, sectorX, sectorY);
+        return stub_->CS_CHAT_REQ_SECTOR_MOVE(sessionId, playerId, sectorX, sectorY);
     }
     case 4:
     {
-        stub_->tps_SC_ResSectorMove_++;
+        stub_->tps_SC_CHAT_RES_SECTOR_MOVE_++;
 
 		int64_t playerId;
 		ushort sectorX;
@@ -65,11 +65,11 @@ bool RpcDispatcher::DispatchPacket(uint64_t sessionId, Packet* packet, unsigned 
         if (packet->IsError())
             return false;
 
-        return stub_->SC_ResSectorMove(sessionId, playerId, sectorX, sectorY);
+        return stub_->SC_CHAT_RES_SECTOR_MOVE(sessionId, playerId, sectorX, sectorY);
     }
     case 5:
     {
-        stub_->tps_CS_ReqChat_++;
+        stub_->tps_CS_CHAT_REQ_CHAT_++;
 
 		int64_t playerId;
 		Chat chat;
@@ -79,11 +79,11 @@ bool RpcDispatcher::DispatchPacket(uint64_t sessionId, Packet* packet, unsigned 
         if (packet->IsError())
             return false;
 
-        return stub_->CS_ReqChat(sessionId, playerId, chat);
+        return stub_->CS_CHAT_REQ_CHAT(sessionId, playerId, chat);
     }
     case 6:
     {
-        stub_->tps_SC_ResChat_++;
+        stub_->tps_SC_CHAT_RES_CHAT_++;
 
 		int64_t playerId;
 		Email email;
@@ -95,11 +95,11 @@ bool RpcDispatcher::DispatchPacket(uint64_t sessionId, Packet* packet, unsigned 
         if (packet->IsError())
             return false;
 
-        return stub_->SC_ResChat(sessionId, playerId, email, nickname, chat);
+        return stub_->SC_CHAT_RES_CHAT(sessionId, playerId, email, nickname, chat);
     }
     case 7:
     {
-        stub_->tps_CS_ReqHeartbeat_++;
+        stub_->tps_CS_CHAT_REQ_HEARTBEAT_++;
 
 
         *packet;
@@ -107,11 +107,11 @@ bool RpcDispatcher::DispatchPacket(uint64_t sessionId, Packet* packet, unsigned 
         if (packet->IsError())
             return false;
 
-        return stub_->CS_ReqHeartbeat(sessionId);
+        return stub_->CS_CHAT_REQ_HEARTBEAT(sessionId);
     }
     case 101:
     {
-        stub_->tps_CS_ReqLogin_++;
+        stub_->tps_CS_LOGIN_REQ_LOGIN_++;
 
 		int64_t userId;
 		SessionKey sessionKey;
@@ -121,11 +121,11 @@ bool RpcDispatcher::DispatchPacket(uint64_t sessionId, Packet* packet, unsigned 
         if (packet->IsError())
             return false;
 
-        return stub_->CS_ReqLogin(sessionId, userId, sessionKey);
+        return stub_->CS_LOGIN_REQ_LOGIN(sessionId, userId, sessionKey);
     }
     case 102:
     {
-        stub_->tps_SC_ResLogin_++;
+        stub_->tps_SC_LOGIN_RES_LOGIN_++;
 
 		int64_t userId;
 		byte status;
@@ -141,7 +141,77 @@ bool RpcDispatcher::DispatchPacket(uint64_t sessionId, Packet* packet, unsigned 
         if (packet->IsError())
             return false;
 
-        return stub_->SC_ResLogin(sessionId, userId, status, email, nickname, gameServerIp, gameServerPort, chatServerIp, chatServerPort);
+        return stub_->SC_LOGIN_RES_LOGIN(sessionId, userId, status, email, nickname, gameServerIp, gameServerPort, chatServerIp, chatServerPort);
+    }
+    case 20001:
+    {
+        stub_->tps_SS_MONITOR_REQ_LOGIN_++;
+
+		int serverNo;
+
+        *packet >> serverNo;
+
+        if (packet->IsError())
+            return false;
+
+        return stub_->SS_MONITOR_REQ_LOGIN(sessionId, serverNo);
+    }
+    case 20002:
+    {
+        stub_->tps_SS_MONITOR_REQ_UPDATE_++;
+
+		byte dataType;
+		int dataValue;
+		int timeStamp;
+
+        *packet >> dataType >> dataValue >> timeStamp;
+
+        if (packet->IsError())
+            return false;
+
+        return stub_->SS_MONITOR_REQ_UPDATE(sessionId, dataType, dataValue, timeStamp);
+    }
+    case 25001:
+    {
+        stub_->tps_CS_MONITOR_REQ_TOOL_LOGIN_++;
+
+		MonitorLoginKey loginKey;
+
+        *packet >> loginKey;
+
+        if (packet->IsError())
+            return false;
+
+        return stub_->CS_MONITOR_REQ_TOOL_LOGIN(sessionId, loginKey);
+    }
+    case 25002:
+    {
+        stub_->tps_SC_MONITOR_RES_TOOL_LOGIN_++;
+
+		byte status;
+
+        *packet >> status;
+
+        if (packet->IsError())
+            return false;
+
+        return stub_->SC_MONITOR_RES_TOOL_LOGIN(sessionId, status);
+    }
+    case 25003:
+    {
+        stub_->tps_SC_MONITOR_RES_TOOL_UPDATE_++;
+
+		byte serverNo;
+		byte dataType;
+		int dataValue;
+		int timeStamp;
+
+        *packet >> serverNo >> dataType >> dataValue >> timeStamp;
+
+        if (packet->IsError())
+            return false;
+
+        return stub_->SC_MONITOR_RES_TOOL_UPDATE(sessionId, serverNo, dataType, dataValue, timeStamp);
     }
     default:
     {

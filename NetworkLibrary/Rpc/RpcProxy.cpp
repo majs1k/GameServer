@@ -1,9 +1,8 @@
-#include "../Network/NetServer.h"
 #include "RpcProxy.h"
 #include "../Utils/Packet.h"
 
 
-void RpcProxy::CS_ReqEnterServer(uint64_t sessionId, int64_t playerId, Email& email, Nickname& nickname, SessionKey& sessionKey)
+void RpcProxy::CS_CHAT_REQ_LOGIN(uint64_t sessionId, int64_t playerId, Email& email, Nickname& nickname, SessionKey& sessionKey)
 {
     Packet* packet = packetPool_.Alloc();
     packet->Initialize(sizeof(NET_HEADER));
@@ -16,7 +15,7 @@ void RpcProxy::CS_ReqEnterServer(uint64_t sessionId, int64_t playerId, Email& em
     packet->Free();
 }
 
-void RpcProxy::SC_ResEnterServer(uint64_t sessionId, byte status, int64_t playerId)
+void RpcProxy::SC_CHAT_RES_LOGIN(uint64_t sessionId, byte status, int64_t playerId)
 {
     Packet* packet = packetPool_.Alloc();
     packet->Initialize(sizeof(NET_HEADER));
@@ -29,7 +28,7 @@ void RpcProxy::SC_ResEnterServer(uint64_t sessionId, byte status, int64_t player
     packet->Free();
 }
 
-void RpcProxy::CS_ReqSectorMove(uint64_t sessionId, int64_t playerId, ushort sectorX, ushort sectorY)
+void RpcProxy::CS_CHAT_REQ_SECTOR_MOVE(uint64_t sessionId, int64_t playerId, ushort sectorX, ushort sectorY)
 {
     Packet* packet = packetPool_.Alloc();
     packet->Initialize(sizeof(NET_HEADER));
@@ -42,7 +41,7 @@ void RpcProxy::CS_ReqSectorMove(uint64_t sessionId, int64_t playerId, ushort sec
     packet->Free();
 }
 
-void RpcProxy::SC_ResSectorMove(uint64_t sessionId, int64_t playerId, ushort sectorX, ushort sectorY)
+void RpcProxy::SC_CHAT_RES_SECTOR_MOVE(uint64_t sessionId, int64_t playerId, ushort sectorX, ushort sectorY)
 {
     Packet* packet = packetPool_.Alloc();
     packet->Initialize(sizeof(NET_HEADER));
@@ -55,7 +54,7 @@ void RpcProxy::SC_ResSectorMove(uint64_t sessionId, int64_t playerId, ushort sec
     packet->Free();
 }
 
-void RpcProxy::CS_ReqChat(uint64_t sessionId, int64_t playerId, Chat& chat)
+void RpcProxy::CS_CHAT_REQ_CHAT(uint64_t sessionId, int64_t playerId, Chat& chat)
 {
     Packet* packet = packetPool_.Alloc();
     packet->Initialize(sizeof(NET_HEADER));
@@ -68,7 +67,7 @@ void RpcProxy::CS_ReqChat(uint64_t sessionId, int64_t playerId, Chat& chat)
     packet->Free();
 }
 
-void RpcProxy::SC_ResChat(uint64_t sessionId, int64_t playerId, Email& email, Nickname& nickname, Chat& chat)
+void RpcProxy::SC_CHAT_RES_CHAT(uint64_t sessionId, int64_t playerId, Email& email, Nickname& nickname, Chat& chat)
 {
     Packet* packet = packetPool_.Alloc();
     packet->Initialize(sizeof(NET_HEADER));
@@ -81,7 +80,7 @@ void RpcProxy::SC_ResChat(uint64_t sessionId, int64_t playerId, Email& email, Ni
     packet->Free();
 }
 
-void RpcProxy::CS_ReqHeartbeat(uint64_t sessionId)
+void RpcProxy::CS_CHAT_REQ_HEARTBEAT(uint64_t sessionId)
 {
     Packet* packet = packetPool_.Alloc();
     packet->Initialize(sizeof(NET_HEADER));
@@ -94,7 +93,7 @@ void RpcProxy::CS_ReqHeartbeat(uint64_t sessionId)
     packet->Free();
 }
 
-void RpcProxy::CS_ReqLogin(uint64_t sessionId, int64_t userId, SessionKey& sessionKey)
+void RpcProxy::CS_LOGIN_REQ_LOGIN(uint64_t sessionId, int64_t userId, SessionKey& sessionKey)
 {
     Packet* packet = packetPool_.Alloc();
     packet->Initialize(sizeof(NET_HEADER));
@@ -107,7 +106,7 @@ void RpcProxy::CS_ReqLogin(uint64_t sessionId, int64_t userId, SessionKey& sessi
     packet->Free();
 }
 
-void RpcProxy::SC_ResLogin(uint64_t sessionId, int64_t userId, byte status, Email& email, Nickname& nickname, IpAddress& gameServerIp, ushort gameServerPort, IpAddress& chatServerIp, ushort chatServerPort)
+void RpcProxy::SC_LOGIN_RES_LOGIN(uint64_t sessionId, int64_t userId, byte status, Email& email, Nickname& nickname, IpAddress& gameServerIp, ushort gameServerPort, IpAddress& chatServerIp, ushort chatServerPort)
 {
     Packet* packet = packetPool_.Alloc();
     packet->Initialize(sizeof(NET_HEADER));
@@ -120,8 +119,73 @@ void RpcProxy::SC_ResLogin(uint64_t sessionId, int64_t userId, byte status, Emai
     packet->Free();
 }
 
+void RpcProxy::SS_MONITOR_REQ_LOGIN(uint64_t sessionId, int serverNo)
+{
+    Packet* packet = packetPool_.Alloc();
+    packet->Initialize(sizeof(NET_HEADER));
 
-void RpcProxy::CS_ReqEnterServer(std::vector<uint64_t>& sessionIds, int64_t playerId, Email& email, Nickname& nickname, SessionKey& sessionKey)
+    *packet << static_cast<unsigned short>(20001);
+    *packet << serverNo;
+
+    owner_->SendPacket(sessionId, packet);
+
+    packet->Free();
+}
+
+void RpcProxy::SS_MONITOR_REQ_UPDATE(uint64_t sessionId, byte dataType, int dataValue, int timeStamp)
+{
+    Packet* packet = packetPool_.Alloc();
+    packet->Initialize(sizeof(NET_HEADER));
+
+    *packet << static_cast<unsigned short>(20002);
+    *packet << dataType << dataValue << timeStamp;
+
+    owner_->SendPacket(sessionId, packet);
+
+    packet->Free();
+}
+
+void RpcProxy::CS_MONITOR_REQ_TOOL_LOGIN(uint64_t sessionId, MonitorLoginKey& loginKey)
+{
+    Packet* packet = packetPool_.Alloc();
+    packet->Initialize(sizeof(NET_HEADER));
+
+    *packet << static_cast<unsigned short>(25001);
+    *packet << loginKey;
+
+    owner_->SendPacket(sessionId, packet);
+
+    packet->Free();
+}
+
+void RpcProxy::SC_MONITOR_RES_TOOL_LOGIN(uint64_t sessionId, byte status)
+{
+    Packet* packet = packetPool_.Alloc();
+    packet->Initialize(sizeof(NET_HEADER));
+
+    *packet << static_cast<unsigned short>(25002);
+    *packet << status;
+
+    owner_->SendPacket(sessionId, packet);
+
+    packet->Free();
+}
+
+void RpcProxy::SC_MONITOR_RES_TOOL_UPDATE(uint64_t sessionId, byte serverNo, byte dataType, int dataValue, int timeStamp)
+{
+    Packet* packet = packetPool_.Alloc();
+    packet->Initialize(sizeof(NET_HEADER));
+
+    *packet << static_cast<unsigned short>(25003);
+    *packet << serverNo << dataType << dataValue << timeStamp;
+
+    owner_->SendPacket(sessionId, packet);
+
+    packet->Free();
+}
+
+
+void RpcProxy::CS_CHAT_REQ_LOGIN(std::vector<uint64_t>& sessionIds, int64_t playerId, Email& email, Nickname& nickname, SessionKey& sessionKey)
 {
     Packet* packet = packetPool_.Alloc();
     packet->Initialize(sizeof(NET_HEADER));
@@ -137,7 +201,7 @@ void RpcProxy::CS_ReqEnterServer(std::vector<uint64_t>& sessionIds, int64_t play
     packet->Free();
 }
 
-void RpcProxy::SC_ResEnterServer(std::vector<uint64_t>& sessionIds, byte status, int64_t playerId)
+void RpcProxy::SC_CHAT_RES_LOGIN(std::vector<uint64_t>& sessionIds, byte status, int64_t playerId)
 {
     Packet* packet = packetPool_.Alloc();
     packet->Initialize(sizeof(NET_HEADER));
@@ -153,7 +217,7 @@ void RpcProxy::SC_ResEnterServer(std::vector<uint64_t>& sessionIds, byte status,
     packet->Free();
 }
 
-void RpcProxy::CS_ReqSectorMove(std::vector<uint64_t>& sessionIds, int64_t playerId, ushort sectorX, ushort sectorY)
+void RpcProxy::CS_CHAT_REQ_SECTOR_MOVE(std::vector<uint64_t>& sessionIds, int64_t playerId, ushort sectorX, ushort sectorY)
 {
     Packet* packet = packetPool_.Alloc();
     packet->Initialize(sizeof(NET_HEADER));
@@ -169,7 +233,7 @@ void RpcProxy::CS_ReqSectorMove(std::vector<uint64_t>& sessionIds, int64_t playe
     packet->Free();
 }
 
-void RpcProxy::SC_ResSectorMove(std::vector<uint64_t>& sessionIds, int64_t playerId, ushort sectorX, ushort sectorY)
+void RpcProxy::SC_CHAT_RES_SECTOR_MOVE(std::vector<uint64_t>& sessionIds, int64_t playerId, ushort sectorX, ushort sectorY)
 {
     Packet* packet = packetPool_.Alloc();
     packet->Initialize(sizeof(NET_HEADER));
@@ -185,7 +249,7 @@ void RpcProxy::SC_ResSectorMove(std::vector<uint64_t>& sessionIds, int64_t playe
     packet->Free();
 }
 
-void RpcProxy::CS_ReqChat(std::vector<uint64_t>& sessionIds, int64_t playerId, Chat& chat)
+void RpcProxy::CS_CHAT_REQ_CHAT(std::vector<uint64_t>& sessionIds, int64_t playerId, Chat& chat)
 {
     Packet* packet = packetPool_.Alloc();
     packet->Initialize(sizeof(NET_HEADER));
@@ -201,7 +265,7 @@ void RpcProxy::CS_ReqChat(std::vector<uint64_t>& sessionIds, int64_t playerId, C
     packet->Free();
 }
 
-void RpcProxy::SC_ResChat(std::vector<uint64_t>& sessionIds, int64_t playerId, Email& email, Nickname& nickname, Chat& chat)
+void RpcProxy::SC_CHAT_RES_CHAT(std::vector<uint64_t>& sessionIds, int64_t playerId, Email& email, Nickname& nickname, Chat& chat)
 {
     Packet* packet = packetPool_.Alloc();
     packet->Initialize(sizeof(NET_HEADER));
@@ -217,7 +281,7 @@ void RpcProxy::SC_ResChat(std::vector<uint64_t>& sessionIds, int64_t playerId, E
     packet->Free();
 }
 
-void RpcProxy::CS_ReqHeartbeat(std::vector<uint64_t>& sessionIds)
+void RpcProxy::CS_CHAT_REQ_HEARTBEAT(std::vector<uint64_t>& sessionIds)
 {
     Packet* packet = packetPool_.Alloc();
     packet->Initialize(sizeof(NET_HEADER));
@@ -233,7 +297,7 @@ void RpcProxy::CS_ReqHeartbeat(std::vector<uint64_t>& sessionIds)
     packet->Free();
 }
 
-void RpcProxy::CS_ReqLogin(std::vector<uint64_t>& sessionIds, int64_t userId, SessionKey& sessionKey)
+void RpcProxy::CS_LOGIN_REQ_LOGIN(std::vector<uint64_t>& sessionIds, int64_t userId, SessionKey& sessionKey)
 {
     Packet* packet = packetPool_.Alloc();
     packet->Initialize(sizeof(NET_HEADER));
@@ -249,13 +313,93 @@ void RpcProxy::CS_ReqLogin(std::vector<uint64_t>& sessionIds, int64_t userId, Se
     packet->Free();
 }
 
-void RpcProxy::SC_ResLogin(std::vector<uint64_t>& sessionIds, int64_t userId, byte status, Email& email, Nickname& nickname, IpAddress& gameServerIp, ushort gameServerPort, IpAddress& chatServerIp, ushort chatServerPort)
+void RpcProxy::SC_LOGIN_RES_LOGIN(std::vector<uint64_t>& sessionIds, int64_t userId, byte status, Email& email, Nickname& nickname, IpAddress& gameServerIp, ushort gameServerPort, IpAddress& chatServerIp, ushort chatServerPort)
 {
     Packet* packet = packetPool_.Alloc();
     packet->Initialize(sizeof(NET_HEADER));
 
     *packet << static_cast<unsigned short>(102);
     *packet << userId << status << email << nickname << gameServerIp << gameServerPort << chatServerIp << chatServerPort;
+
+    for (auto& sessionId : sessionIds)
+    {
+        owner_->SendPacket(sessionId, packet);
+    }
+
+    packet->Free();
+}
+
+void RpcProxy::SS_MONITOR_REQ_LOGIN(std::vector<uint64_t>& sessionIds, int serverNo)
+{
+    Packet* packet = packetPool_.Alloc();
+    packet->Initialize(sizeof(NET_HEADER));
+
+    *packet << static_cast<unsigned short>(20001);
+    *packet << serverNo;
+
+    for (auto& sessionId : sessionIds)
+    {
+        owner_->SendPacket(sessionId, packet);
+    }
+
+    packet->Free();
+}
+
+void RpcProxy::SS_MONITOR_REQ_UPDATE(std::vector<uint64_t>& sessionIds, byte dataType, int dataValue, int timeStamp)
+{
+    Packet* packet = packetPool_.Alloc();
+    packet->Initialize(sizeof(NET_HEADER));
+
+    *packet << static_cast<unsigned short>(20002);
+    *packet << dataType << dataValue << timeStamp;
+
+    for (auto& sessionId : sessionIds)
+    {
+        owner_->SendPacket(sessionId, packet);
+    }
+
+    packet->Free();
+}
+
+void RpcProxy::CS_MONITOR_REQ_TOOL_LOGIN(std::vector<uint64_t>& sessionIds, MonitorLoginKey& loginKey)
+{
+    Packet* packet = packetPool_.Alloc();
+    packet->Initialize(sizeof(NET_HEADER));
+
+    *packet << static_cast<unsigned short>(25001);
+    *packet << loginKey;
+
+    for (auto& sessionId : sessionIds)
+    {
+        owner_->SendPacket(sessionId, packet);
+    }
+
+    packet->Free();
+}
+
+void RpcProxy::SC_MONITOR_RES_TOOL_LOGIN(std::vector<uint64_t>& sessionIds, byte status)
+{
+    Packet* packet = packetPool_.Alloc();
+    packet->Initialize(sizeof(NET_HEADER));
+
+    *packet << static_cast<unsigned short>(25002);
+    *packet << status;
+
+    for (auto& sessionId : sessionIds)
+    {
+        owner_->SendPacket(sessionId, packet);
+    }
+
+    packet->Free();
+}
+
+void RpcProxy::SC_MONITOR_RES_TOOL_UPDATE(std::vector<uint64_t>& sessionIds, byte serverNo, byte dataType, int dataValue, int timeStamp)
+{
+    Packet* packet = packetPool_.Alloc();
+    packet->Initialize(sizeof(NET_HEADER));
+
+    *packet << static_cast<unsigned short>(25003);
+    *packet << serverNo << dataType << dataValue << timeStamp;
 
     for (auto& sessionId : sessionIds)
     {

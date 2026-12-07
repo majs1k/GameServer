@@ -2,6 +2,7 @@
 #include "../Utils/Packet.h"
 #include "../Utils/Logger.h"
 #include "../Utils/Profiler.h"
+#include "../Utils/TickController.h"
 #include <Windows.h>
 
 
@@ -113,6 +114,8 @@ bool NetServer::SendPacket(uint64_t sessionId, Packet* packet)
 
 void NetServer::SchedulerThread(NetServer* server)
 {
+	TickController tickController(1);
+
 	int64_t cnt = 0;
 
 	while (!server->shutdown_)
@@ -127,7 +130,8 @@ void NetServer::SchedulerThread(NetServer* server)
 
 		cnt++;
 
-		Sleep(1'000);
+		//Sleep(1'000);
+		tickController.Update();
 	}
 }
 
@@ -148,7 +152,7 @@ void NetServer::CheckAcceptTimeout()
 
 		int64_t timeDiff = GetTickCount64() - session->acceptTime_;
 
-		if (timeDiff > ACCEPT_TIMEOUT_MS)
+		if (timeDiff > acceptTimeoutMs)
 		{
 			//__debugbreak();
 			count_accept_timeout_++;
@@ -174,7 +178,7 @@ void NetServer::CheckRecvTimeout()
 
 		int64_t timeDiff = GetTickCount64() - session->lastRecvTime_;
 
-		if (timeDiff > RECV_TIMEOUT_MS)
+		if (timeDiff > recvTimeoutMs)
 		{
 			count_recv_timeout_++;
 			Disconnect(sessionId);

@@ -1,5 +1,6 @@
 #pragma once
-#include "Network/LanServer_Lock.h"
+/// Å×½ºÆ®
+#include "Network/LanServer.h"
 #include "Utils/Packet.h"
 #include "Utils/LockFreeQueue.h"
 #include "Utils/LockQueue.h"
@@ -7,6 +8,23 @@
 
 class TestServer : public LanServer
 {
+public:
+
+	TestServer();
+	~TestServer();
+
+private:
+
+	bool OnConnectionRequest(const std::string& ip, int port) override;
+	void OnAccept(uint64_t sessionId) override;
+	void OnRelease(uint64_t sessionId) override;
+	void OnRecv(uint64_t sessionId, Packet* packet) override;
+	void Monitoring() override;
+
+	static void ContentsThread(TestServer* server);
+	void ProcessMessageQueue();
+	bool PacketProc(uint64_t sessionId, Packet* packet);
+
 private:
 
 	struct Message
@@ -25,25 +43,7 @@ private:
 		}
 	};
 
-public:
-
-	TestServer();
-	~TestServer();
-
-private:
-
-	bool OnConnectionRequest(const std::string& ip, int port) override;
-	void OnAccept(uint64_t sessionId) override;
-	void OnRelease(uint64_t sessionId) override;
-	void OnRecv(uint64_t sessionId, Packet* packet) override;
-
-	static void ContentsThread(TestServer* server);
-	void ProcessMessageQueue();
-	bool PacketProc(uint64_t sessionId, Packet* packet);
-
 	std::thread contentsThread_;
 	LockFreeQueue<Message*> messageQueue_;
 	MemoryPoolTls<Message> messagePool_;
-
-	void Monitoring() override;
 };

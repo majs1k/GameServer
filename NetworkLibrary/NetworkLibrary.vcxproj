@@ -136,10 +136,11 @@
     <ClInclude Include="Database\MySQL.h" />
     <ClInclude Include="Database\Redis.h" />
     <ClInclude Include="Network\LanClient.h" />
+    <ClInclude Include="Network\LanServer.h" />
     <ClInclude Include="Network\LanServer_Lock.h" />
     <ClInclude Include="Network\NetServer.h" />
     <ClInclude Include="Utils\CommonUtility.h" />
-    <ClInclude Include="Utils\ConfigLoader.h" />
+    <ClInclude Include="Utils\Config.h" />
     <ClInclude Include="Utils\CrashDump.h" />
     <ClInclude Include="Utils\Group.h" />
     <ClInclude Include="Utils\LockFreeNode.h" />
@@ -149,7 +150,7 @@
     <ClInclude Include="Utils\Logger.h" />
     <ClInclude Include="Utils\MemoryPool.h" />
     <ClInclude Include="Utils\MemoryPoolTls.h" />
-    <ClInclude Include="Utils\Monitoring.h" />
+    <ClInclude Include="Utils\Monitor.h" />
     <ClInclude Include="Utils\Packet.h" />
     <ClInclude Include="Utils\LockQueue.h" />
     <ClInclude Include="Utils\Profiler.h" />
@@ -200,12 +201,16 @@
     <ClCompile Include="Network\LanClient_1.cpp" />
     <ClCompile Include="Network\LanClient_2.cpp" />
     <ClCompile Include="Network\LanClient_3.cpp" />
+    <ClCompile Include="Network\LanServer_1.cpp" />
+    <ClCompile Include="Network\LanServer_2.cpp" />
+    <ClCompile Include="Network\LanServer_3.cpp" />
     <ClCompile Include="Network\LanServer_Lock_1.cpp" />
     <ClCompile Include="Network\LanServer_Lock_2.cpp" />
     <ClCompile Include="Network\LanServer_Lock_3.cpp" />
     <ClCompile Include="Network\NetServer_3.cpp" />
     <ClCompile Include="Network\NetServer_2.cpp" />
     <ClCompile Include="Network\NetServer_1.cpp" />
+    <ClCompile Include="Network\NetServer_Group.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

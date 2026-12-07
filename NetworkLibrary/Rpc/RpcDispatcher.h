@@ -11,5 +11,3 @@ public:
 
     RpcStub* stub_;
 };
-
-inline RpcDispatcher g_Dispatcher;

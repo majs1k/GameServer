@@ -1,12 +1,9 @@
 #pragma once
-#pragma comment(lib, "mysqlcppconn.lib")
-#pragma comment(lib, "hiredis.lib")
-
 #include <string>
 #include <vector>
 #include <queue>
 #include <unordered_map>
-//#include <mutex>
+#include <mutex>
 #include <thread>
 #include <atomic>
 #include <WinSock2.h>
@@ -16,12 +13,10 @@
 #include "../Utils/MemoryPoolTls.h"
 #include "../Utils/LockFreeStack.h"
 #include "../Utils/LockFreeQueue.h"
-#include "../Utils/TickController.h"
 #include "../Utils/Group.h"
 #include "../Rpc/RpcDispatcher.h"
-
-#include "../Database/MySQL.h"
-#include "../Database/Redis.h"
+// TODO: 제거
+#include "../Utils/TickController.h"
 
 // HACK: 헤더 변경시 수정
 #define SEND_SIZE				1000
@@ -96,16 +91,11 @@ protected:
 	// ============================================================================
 public:
 
-	std::vector<Group*> groups_;
-
-	/// TODO: 그룹 소멸 관리...
-	void RegisterGroup(Group* group)
-	{
-		groups_.push_back(group);
-	}
-
 	bool MoveGroup(uint64_t sessionId, Group* group)
 	{
+		/// TODO: 그룹 유효성 검사
+
+
 		Session* session = sessions_[GetSessionIndex(sessionId)];
 
 		// 세션 보장용 카운트 증가
@@ -136,26 +126,51 @@ public:
 		return true;
 	}
 
-	//void PostGroupFrame()
-	//{
-	//	/// 별도의 스케줄러 스레드에서 일정 주기로 PQCS 호출할거임
-	//	//g_TickController.Update();
+protected:
 
-	//	for (auto& group : groups_)
-	//	{
-	//		PostQueuedCompletionStatus(iocp_, 0, (ULONG_PTR)group, (LPOVERLAPPED)1);
-	//	}
-	//}
+	void RegisterGroup(std::unique_ptr<Group> group)
+	{
+		groups_.push_back(std::move(group));
+	}
 
-	//void GroupFrame(Group* group)
-	//{
-	//	group->groupLock_.lock();
+private:
 
-	//	/// 프레임 작업들...
-	//	group->OnGroupFrame();
+	static void FrameThread(NetServer* server)
+	{
+		server->FrameFunc();
+	}
 
-	//	group->groupLock_.unlock();
-	//}
+	void FrameFunc()
+	{
+		TickController tickController(20);
+
+		while (!shutdown_)
+		{
+			for (auto& group : groups_)
+			{
+				if (group->CanFrameWork())
+				{
+					PostQueuedCompletionStatus(iocp_, 0, (ULONG_PTR)group.get(), (LPOVERLAPPED)GROUP_FRAME_WORK);
+				}
+			}
+
+			//Sleep(1'000);
+			tickController.Update();
+		}
+	}
+
+	void GroupFrameWork(Group* group)
+	{
+		group->Lock();
+		group->OnGroupFrame();
+		group->Unlock();
+
+		group->CompleteFrameWork();
+	}
+
+	std::vector<std::unique_ptr<Group>> groups_;
+	std::thread frameThread_;
+	constexpr static int GROUP_FRAME_WORK = 1;
 
 	// ============================================================================
 	// Session
@@ -212,8 +227,8 @@ private:
 	constexpr static int SESSION_INDEX_SHIFT = 48;
 	constexpr static int RELEASE_MASK = 0x00010000;
 
-	constexpr static int ACCEPT_TIMEOUT_MS = 40'000;
-	constexpr static int RECV_TIMEOUT_MS = 40'000;
+	int acceptTimeoutMs;
+	int recvTimeoutMs;
 
 	void CheckAcceptTimeout();
 	void CheckRecvTimeout();
@@ -244,13 +259,17 @@ private:
 	void CompleteSend(Session* session, int numOfBytes);
 	void ReleaseSession(Session* session);
 
+protected:
+
+	RpcDispatcher rpcDispatcher_;
+
 	// ============================================================================
 	// Scheduler
 	// ============================================================================
 private:
 
 	static void SchedulerThread(NetServer* server);
-	virtual void Monitoring() {}
+	virtual void Monitoring() = 0;
 
 	std::thread schedulerThread_;
 
@@ -267,28 +286,17 @@ protected:
 	std::atomic<int> count_accept_timeout_ = 0;
 	std::atomic<int> count_recv_timeout_ = 0;
 	std::atomic<int> count_worker_ = 0;
-	int64_t timeRecvMax_ = 0;
-
-	// ============================================================================
-	// MySQL
-	// ============================================================================
-protected:
-
-	MySQLTls mysql_;
-	RedisTls redis_;
+	int64_t firstRecvTimeMax_ = 0;
 
 	// ============================================================================
 	// Debugging
 	// ============================================================================
 public:
 
-	/// 채팅 서버 더미는 attack 안 키면 연결 종료 전 = 메세지 보냄
+	// 채팅 서버 더미는 연결 종료 전 = 한글자 채팅 보냄
 	//std::unordered_map<uint64_t, int> debuggingMap_;
 	//std::mutex debuggingLock_;
 
-	//// playerId -> sessionId
-	//std::map<int64_t, uint64_t> testset;
-
-	/// 안전하지 않은 로그인 서버 더미용 함수
+	// 안전하지 않은 로그인 서버 더미용 함수
 	std::string GetSessionIp(uint64_t sessionId);
 };

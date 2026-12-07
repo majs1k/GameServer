@@ -1,7 +1,4 @@
 #pragma once
-#pragma comment(lib, "mysqlcppconn.lib")
-#pragma comment(lib, "hiredis.lib")
-
 #include <string>
 #include <vector>
 #include <queue>
@@ -17,9 +14,6 @@
 #include "../Utils/LockFreeStack.h"
 #include "../Utils/LockFreeQueue.h"
 #include "../Rpc/RpcDispatcher.h"
-
-#include "../Database/MySQL.h"
-#include "../Database/Redis.h"
 
 // HACK: 헤더 변경시 수정
 #define SEND_SIZE				1000
@@ -144,8 +138,8 @@ private:
 	constexpr static int SESSION_INDEX_SHIFT = 48;
 	constexpr static int RELEASE_MASK = 0x00010000;
 
-	constexpr static int ACCEPT_TIMEOUT_MS = 2'000;
-	constexpr static int RECV_TIMEOUT_MS = 40'000;
+	int acceptTimeoutMs;
+	int recvTimeoutMs;
 
 	void CheckAcceptTimeout();
 	void CheckRecvTimeout();

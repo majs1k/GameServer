@@ -5,16 +5,14 @@
 #include "Utils/Logger.h"
 #include "Utils/Profiler.h"
 
-#define CONFIG_FILENAME			L"testclientconfig.json"
 
 int main()
 {
 	CrashDump().Initialize();
 	LOG_INIT("./Log", ELOG_MODE::NONE_MODE);
-	ConfigLoader::Instance().Load(CONFIG_FILENAME);
 
 	TestClient client;
-	client.Connect();
+	client.Connect("127.0.0.1", 6000);
 
 	while (1)
 	{

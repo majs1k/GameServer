@@ -6,7 +6,7 @@
 
 #include <string>
 
-#include "../Utils/ConfigLoader.h"
+#include "../Utils/Config.h"
 #include "../../hiredis-master/hiredis.h"
 
 
@@ -16,7 +16,7 @@ public:
 
 	Redis()
 	{
-		Connect(config.redisHost, config.redisPort);
+		Connect(g_Config.GetString("REDIS_HOST"), g_Config.GetInt("REDIS_PORT"));
 	}
 
 	~Redis()

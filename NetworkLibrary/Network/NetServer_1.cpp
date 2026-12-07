@@ -6,6 +6,7 @@
 #include <mstcpip.h>
 #include <process.h>
 #include "NetServer.h"
+#include "../Utils/Config.h"
 #include "../Utils/Packet.h"
 #include "../Utils/Logger.h"
 #include "../Utils/Profiler.h"
@@ -101,6 +102,11 @@ bool NetServer::Start(std::string ip, int port, int sessionMax, int concurrentMa
 	workerMax_ = workerMax;
 	count_worker_ = workerMax_;
 
+	Packet::InitConfig();
+
+	acceptTimeoutMs = g_Config.GetInt("TIMEOUT") * 1000;
+	recvTimeoutMs = g_Config.GetInt("TIMEOUT") * 1000;
+
 	listenSocket_ = socket(AF_INET, SOCK_STREAM, 0);
 	if (listenSocket_ == INVALID_SOCKET)
 	{
@@ -195,6 +201,8 @@ bool NetServer::Start(std::string ip, int port, int sessionMax, int concurrentMa
 		/// 포인터 전달은 emplace_back이 의미 없음
 		sessions_.push_back(new Session());
 	}
+
+	frameThread_ = std::thread(FrameThread, this);
 
 	hAcceptThread_ = std::thread(AcceptThread, this);
 
@@ -478,6 +486,13 @@ void NetServer::WorkerFunc()
 		{
 			SendPost(session);
 			ReleaseSession(session);
+			continue;
+		}
+
+		if (overlapped_ == (LPOVERLAPPED)GROUP_FRAME_WORK)
+		{
+			Group* group = reinterpret_cast<Group*>(session);
+			GroupFrameWork(group);
 			continue;
 		}
 

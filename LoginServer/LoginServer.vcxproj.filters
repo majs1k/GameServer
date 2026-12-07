@@ -24,6 +24,9 @@
     <ClInclude Include="RpcModule.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="MonitorClient.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="LoginServer.cpp">
@@ -33,9 +36,6 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="RpcModule.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="CommonProtocol.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="LoginServerMain.cpp">

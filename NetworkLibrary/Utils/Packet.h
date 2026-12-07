@@ -9,7 +9,9 @@
 // -------------------------------------------------------------------
 #pragma once
 #include <atomic>
+#include <mutex>
 #include "MemoryPoolTls.h"
+#include "Config.h"
 #include "Random.h"
 
 using sbyte = int8_t;
@@ -21,8 +23,8 @@ using uint = uint32_t;
 #pragma pack(push, 1)
 // ------------------------------------------------------- //
 
-inline constexpr static unsigned char NET_CODE = 0x77;
-inline constexpr static unsigned char NET_KEY = 0x32;
+inline unsigned char PACKET_CODE;
+inline unsigned char PACKET_KEY;
 
 struct NET_HEADER
 {
@@ -42,22 +44,14 @@ struct LAN_HEADER
 
 // ------------------------------------------------------- //
 
-#define PACKET_CODE				0x89
+//#define PACKET_CODE				0x89
 
-struct FIGHTER_HEADER
-{
-	unsigned char code_;
-	char size_;
-	char type_;
-};
-
-// ------------------------------------------------------- //
-
-struct MY_HEADER
-{
-	short size_;
-	short type_;
-};
+//struct FIGHTER_HEADER
+//{
+//	unsigned char code_;
+//	char size_;
+//	char type_;
+//};
 
 // ------------------------------------------------------- //
 
@@ -75,6 +69,14 @@ inline MemoryPoolTls<Packet> packetPool_;
 
 class Packet
 {
+public:
+
+	static void InitConfig()
+	{
+		PACKET_CODE = g_Config.GetInt("PACKET_CODE");
+		PACKET_KEY = g_Config.GetInt("PACKET_KEY");
+	}
+
 public:
 
 	Packet()
@@ -172,7 +174,7 @@ public:
 	{
 		NET_HEADER* header = reinterpret_cast<NET_HEADER*>(GetHeaderPtr());
 
-		header->code_ = NET_CODE;
+		header->code_ = PACKET_CODE;
 		header->size_ = UseSize();
 		header->randKey_ = RAND(0, 255);
 
@@ -219,7 +221,7 @@ public:
 		while (s < UseSize() + 1)
 		{
 			p = buffer[s] ^ (p + randKey + s + 1);
-			e = p ^ (e + NET_KEY + s + 1);
+			e = p ^ (e + PACKET_KEY + s + 1);
 
 			buffer[s] = e;
 			s++;
@@ -244,7 +246,7 @@ public:
 
 		while (s < UseSize() + 1)
 		{
-			p = buffer[s] ^ (oldE + NET_KEY + s + 1);
+			p = buffer[s] ^ (oldE + PACKET_KEY + s + 1);
 			d = p ^ (oldP + randKey + s + 1);
 
 			oldE = buffer[s];

@@ -1,13 +1,14 @@
 #include "LoginServer.h"
-#include "RpcModule.h"
 #include "RPC/RpcProxy.h"
 #include "Utils/Logger.h"
 #include "Utils/Profiler.h"
 #include "Utils/CommonUtility.h"
 
 
-bool LoginServer::CS_ReqLogin(uint64_t sessionId, int64_t userId, SessionKey& sessionKey)
+bool LoginServer::CS_LOGIN_REQ_LOGIN(uint64_t sessionId, int64_t userId, SessionKey& sessionKey)
 {
+	// TODO: DB 접근 시간 측정
+
 	count_loginWait_++;
 	DWORD time = GetTickCount();
 
@@ -16,9 +17,9 @@ bool LoginServer::CS_ReqLogin(uint64_t sessionId, int64_t userId, SessionKey& se
 	Email email;
 	Nickname nickname;
 
-	/// ip와 port를 보내주는건 이 더미만의 특징
+	/// ip와 port를 보내주는건 더미 특징
 	IpAddress gameServerIpAddress = (IpAddress)u8"1.2.3.4";
-	unsigned short gameServerPort = 1234;
+	unsigned short gameServerPORT = 1234;
 
 	std::string chatServerIp;
 	std::string remoteIp = GetSessionIp(sessionId);
@@ -37,7 +38,7 @@ bool LoginServer::CS_ReqLogin(uint64_t sessionId, int64_t userId, SessionKey& se
 	}
 
 	IpAddress chatServerIpAddress = chatServerIp;
-	unsigned short chatServerPort = 12001;
+	unsigned short chatServerPORT = 12001;
 
 	/// userId로 테이블 조회
 	auto query = mysql_.ExecuteQuery(
@@ -48,13 +49,13 @@ bool LoginServer::CS_ReqLogin(uint64_t sessionId, int64_t userId, SessionKey& se
 	/// 조회 결과 없음
 	if (!query.result->next())
 	{
-		g_Proxy.SC_ResLogin(sessionId, 0, en_PACKET_CS_LOGIN_RES_LOGIN::dfLOGIN_STATUS_FAIL, email, nickname,
-			gameServerIpAddress, gameServerPort, chatServerIpAddress, chatServerPort);
+		rpc_.SC_LOGIN_RES_LOGIN(sessionId, 0, en_PACKET_CS_LOGIN_RES_LOGIN::dfLOGIN_STATUS_FAIL, email, nickname,
+			gameServerIpAddress, gameServerPORT, chatServerIpAddress, chatServerPORT);
 		return true;
 	}
 
 	/// 세션 저장 EX 60초
-	bool success = redis_.Set("session:" + std::to_string(userId), "1", true, 60);
+	//bool success = redis_.Set("session:" + std::to_string(userId), "1", true, 60);
 
 	/// Key가 이미 존재해서 저장 x -> 중복 로그인
 	//if (!success)
@@ -62,8 +63,8 @@ bool LoginServer::CS_ReqLogin(uint64_t sessionId, int64_t userId, SessionKey& se
 	//	/// 접속 세션 삭제
 	//	//redis->Del("session:" + std::to_string(userId));
 
-	//	g_Proxy.SC_ResLogin(sessionId, 0, en_PACKET_CS_LOGIN_RES_LOGIN::dfLOGIN_STATUS_GAME, email, nickname,
-	//		gameServerIpAddress, gameServerPort, chatServerIpAddress, chatServerPort);
+	//	g_Proxy.SC_LOGIN_RES_LOGIN(sessionId, 0, en_PACKET_CS_LOGIN_RES_LOGIN::dfLOGIN_STATUS_GAME, email, nickname,
+	//		gameServerIpAddress, gameServerPORT, chatServerIpAddress, chatServerPORT);
 
 	//	/// + 게임 서버로 알림
 
@@ -83,8 +84,8 @@ bool LoginServer::CS_ReqLogin(uint64_t sessionId, int64_t userId, SessionKey& se
 
 	/// lvalue가 와야함
 	/// 로그인 응답
-	g_Proxy.SC_ResLogin(sessionId, userId, (unsigned char)en_PACKET_CS_LOGIN_RES_LOGIN::dfLOGIN_STATUS_OK, email, nickname,
-		gameServerIpAddress, gameServerPort, chatServerIpAddress, chatServerPort);
+	rpc_.SC_LOGIN_RES_LOGIN(sessionId, userId, (unsigned char)en_PACKET_CS_LOGIN_RES_LOGIN::dfLOGIN_STATUS_OK, email, nickname,
+		gameServerIpAddress, gameServerPORT, chatServerIpAddress, chatServerPORT);
 
 	count_loginWait_--;
 

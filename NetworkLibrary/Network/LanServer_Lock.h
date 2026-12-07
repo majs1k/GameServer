@@ -1,7 +1,4 @@
 #pragma once
-#pragma comment(lib, "mysqlcppconn.lib")
-#pragma comment(lib, "hiredis.lib")
-
 #include <string>
 #include <vector>
 #include <queue>
@@ -17,9 +14,6 @@
 #include "../Utils/MemoryPoolTls.h"
 #include "../Rpc/RpcDispatcher.h"
 
-#include "../Database/MySQL.h"
-#include "../Database/Redis.h"
-
 // HACK: 헤더 변경시 수정
 #define SEND_SIZE				1000
 #define RECV_SIZE				2000
@@ -27,12 +21,12 @@
 class Packet;
 
 
-class LanServer
+class LanServer_Lock
 {
 public:
 
-	LanServer();
-	virtual ~LanServer();
+	LanServer_Lock();
+	virtual ~LanServer_Lock();
 
 	bool Start(std::string ip, int port, int sessionMax, int concurrentMax, int workerMax);
 	void Stop();
@@ -71,7 +65,7 @@ private:
 	static unsigned int __stdcall WorkerThread(void* param);
 	void WorkerFunc();
 
-	static void AcceptThread(LanServer* server);
+	static void AcceptThread(LanServer_Lock* server);
 	void AcceptFunc();
 	void CompleteAccept(SOCKET socket);
 
@@ -143,8 +137,8 @@ private:
 	constexpr static uint64_t SESSION_INDEX_MASK = 0xffff000000000000;
 	constexpr static int SESSION_INDEX_SHIFT = 48;
 
-	constexpr static int ACCEPT_TIMEOUT_MS = 2'000;
-	constexpr static int RECV_TIMEOUT_MS = 40'000;
+	int acceptTimeoutMs;
+	int recvTimeoutMs;
 
 	void CheckAcceptTimeout();
 	void CheckRecvTimeout();
@@ -180,7 +174,7 @@ private:
 	// ============================================================================
 private:
 
-	static void SchedulerThread(LanServer* server);
+	static void SchedulerThread(LanServer_Lock* server);
 	virtual void Monitoring() {}
 
 	std::thread schedulerThread_;

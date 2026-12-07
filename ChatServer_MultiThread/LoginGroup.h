@@ -5,7 +5,7 @@
 class ChatServer_Multi;
 
 
-class LoginGroup : public Group
+class LoginGroup : public Group, public RpcStub
 {
 	friend class ChatServer_Multi;
 
@@ -16,12 +16,14 @@ public:
 	virtual void OnGroupJoin(uint64_t sessionId);
 	virtual void OnGroupLeave(uint64_t sessionId);
 	virtual void OnGroupRelease(uint64_t sessionId);
-	virtual bool OnGroupRecv(uint64_t sessionId, Packet* packet, unsigned short type);
+	virtual void OnGroupRecv(uint64_t sessionId, Packet* packet);
 	virtual void OnGroupFrame();
 
-	bool CS_ReqEnterServer(uint64_t sessionId, int64_t playerId, Email& email, Nickname& nickname, SessionKey& sessionKey);
-	bool CS_ReqSectorMove(uint64_t sessionId, int64_t playerId, ushort sectorX, ushort sectorY);
-	bool CS_ReqHeartbeat(uint64_t sessionId);
+	bool CS_CHAT_REQ_LOGIN(uint64_t sessionId, int64_t playerId, Email& email, Nickname& nickname, SessionKey& sessionKey) override;
+	bool CS_CHAT_REQ_SECTOR_MOVE(uint64_t sessionId, int64_t playerId, ushort sectorX, ushort sectorY) override;
+	bool CS_CHAT_REQ_HEARTBEAT(uint64_t sessionId) override;
+
+	RpcProxy rpc_;
 
 private:
 
@@ -35,7 +37,7 @@ private:
 	std::unordered_map<uint64_t, Player*> sessionIdToPlayer_;
 	//std::unordered_map<int64_t, Player*> playerMap_;
 
-	std::atomic<int> tps_contents_ = 0;
+	std::atomic<int> tps_update_ = 0;
 	std::atomic<int> count_join_ = 0;
 	std::atomic<int> count_leave_ = 0;
 	std::atomic<int> count_release_ = 0;

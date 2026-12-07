@@ -29,7 +29,7 @@
 #include "../../mysql-connector-c++-9.7.0-winx64/include/jdbc/cppconn/resultset.h"
 #include "../../mysql-connector-c++-9.7.0-winx64/include/jdbc/cppconn/exception.h"
 
-#include "../Utils/ConfigLoader.h"
+#include "../Utils/Config.h"
 
 
 struct QueryResult
@@ -45,7 +45,7 @@ public:
 
 	MySQL()
 	{
-		Connect(config.dbHost, config.dbUser, config.dbPassword, config.dbSchema);
+		Connect(g_Config.GetString("MYSQL_HOST"), g_Config.GetString("MYSQL_USER"), g_Config.GetString("MYSQL_PASSWORD"), g_Config.GetString("MYSQL_SCHEMA"));
 	}
 
 	~MySQL()
@@ -59,7 +59,7 @@ public:
 	MySQL(const MySQL&) = delete;
 	MySQL& operator=(const MySQL&) = delete;
 
-	/// TODO: 재연결
+	// TODO: 재연결
 	void Connect(const std::string& host, const std::string& user, const std::string& password, const std::string& schema)
 	{
 		try

@@ -1,47 +1,72 @@
 #include "RpcStub.h"
 
 
-bool RpcStub::CS_ReqEnterServer(uint64_t sessionId, int64_t playerId, Email& email, Nickname& nickname, SessionKey& sessionKey)
+bool RpcStub::CS_CHAT_REQ_LOGIN(uint64_t sessionId, int64_t playerId, Email& email, Nickname& nickname, SessionKey& sessionKey)
 {
     return true;
 }
 
-bool RpcStub::SC_ResEnterServer(uint64_t sessionId, byte status, int64_t playerId)
+bool RpcStub::SC_CHAT_RES_LOGIN(uint64_t sessionId, byte status, int64_t playerId)
 {
     return true;
 }
 
-bool RpcStub::CS_ReqSectorMove(uint64_t sessionId, int64_t playerId, ushort sectorX, ushort sectorY)
+bool RpcStub::CS_CHAT_REQ_SECTOR_MOVE(uint64_t sessionId, int64_t playerId, ushort sectorX, ushort sectorY)
 {
     return true;
 }
 
-bool RpcStub::SC_ResSectorMove(uint64_t sessionId, int64_t playerId, ushort sectorX, ushort sectorY)
+bool RpcStub::SC_CHAT_RES_SECTOR_MOVE(uint64_t sessionId, int64_t playerId, ushort sectorX, ushort sectorY)
 {
     return true;
 }
 
-bool RpcStub::CS_ReqChat(uint64_t sessionId, int64_t playerId, Chat& chat)
+bool RpcStub::CS_CHAT_REQ_CHAT(uint64_t sessionId, int64_t playerId, Chat& chat)
 {
     return true;
 }
 
-bool RpcStub::SC_ResChat(uint64_t sessionId, int64_t playerId, Email& email, Nickname& nickname, Chat& chat)
+bool RpcStub::SC_CHAT_RES_CHAT(uint64_t sessionId, int64_t playerId, Email& email, Nickname& nickname, Chat& chat)
 {
     return true;
 }
 
-bool RpcStub::CS_ReqHeartbeat(uint64_t sessionId)
+bool RpcStub::CS_CHAT_REQ_HEARTBEAT(uint64_t sessionId)
 {
     return true;
 }
 
-bool RpcStub::CS_ReqLogin(uint64_t sessionId, int64_t userId, SessionKey& sessionKey)
+bool RpcStub::CS_LOGIN_REQ_LOGIN(uint64_t sessionId, int64_t userId, SessionKey& sessionKey)
 {
     return true;
 }
 
-bool RpcStub::SC_ResLogin(uint64_t sessionId, int64_t userId, byte status, Email& email, Nickname& nickname, IpAddress& gameServerIp, ushort gameServerPort, IpAddress& chatServerIp, ushort chatServerPort)
+bool RpcStub::SC_LOGIN_RES_LOGIN(uint64_t sessionId, int64_t userId, byte status, Email& email, Nickname& nickname, IpAddress& gameServerIp, ushort gameServerPort, IpAddress& chatServerIp, ushort chatServerPort)
+{
+    return true;
+}
+
+bool RpcStub::SS_MONITOR_REQ_LOGIN(uint64_t sessionId, int serverNo)
+{
+    return true;
+}
+
+bool RpcStub::SS_MONITOR_REQ_UPDATE(uint64_t sessionId, byte dataType, int dataValue, int timeStamp)
+{
+    return true;
+}
+
+bool RpcStub::CS_MONITOR_REQ_TOOL_LOGIN(uint64_t sessionId, MonitorLoginKey& loginKey)
+{
+    return true;
+}
+
+bool RpcStub::SC_MONITOR_RES_TOOL_LOGIN(uint64_t sessionId, byte status)
+{
+    return true;
+}
+
+bool RpcStub::SC_MONITOR_RES_TOOL_UPDATE(uint64_t sessionId, byte serverNo, byte dataType, int dataValue, int timeStamp)
 {
     return true;
 }

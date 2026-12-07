@@ -4,7 +4,7 @@
     {
         static void Main(string[] args)
         {
-            var rpcFile = "ChatRpcIdl.txt";
+            var rpcFile = "chatidl.txt";
             RpcGenerator.Generate(rpcFile);
         }
     }

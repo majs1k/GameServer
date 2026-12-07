@@ -24,7 +24,16 @@ void LanServer::RecvPost(Session* session)
 		bufferCount = 2;
 	}
 
+	int c = InterlockedIncrement(&session->ioCount_);
+
 	int retval = WSARecv(session->socket_, wsaBuf, bufferCount, nullptr, &flags, (WSAOVERLAPPED*)&session->recvOverlapped_, NULL);
+
+	if (InterlockedCompareExchange(&session->disconnectFlag_, 0, 0) == 1)
+	{
+		CancelIoEx(reinterpret_cast<HANDLE>(session->socket_), nullptr);
+	}
+
+	ReleaseSession(session);
 
 	if (retval == SOCKET_ERROR)
 	{
@@ -54,10 +63,6 @@ void LanServer::RecvPost(Session* session)
 		ReleaseSession(session);
 	}
 
-	if (InterlockedCompareExchange(&session->disconnectFlag_, 0, 0) == 1)
-	{
-		CancelIoEx(reinterpret_cast<HANDLE>(session->socket_), nullptr);
-	}
 }
 
 void LanServer::CompleteRecv(Session* session, int numOfBytes)
@@ -108,15 +113,16 @@ void LanServer::CompleteRecv(Session* session, int numOfBytes)
 
 		tps_recv_++;
 
+		OnRecv(session->sessionId_, packet);
+		
+		/// rpc o
 		//unsigned short type;
 		//*packet >> type;
 
-		OnRecv(session->sessionId_, packet);
-
 		//bool success;
+		//tps_update_++;
 
-		//tps_contents_++;
-		//success = dispatcher_.DispatchPacket(session->sessionId_, packet, type);
+		//success = rpcDispatcher_.DispatchPacket(session->sessionId_, packet, type);
 
 		//if (!success)
 		//{
@@ -126,233 +132,11 @@ void LanServer::CompleteRecv(Session* session, int numOfBytes)
 		packet->Free();
 	}
 
-	InterlockedIncrement(&session->ioCount_);
+	int c = InterlockedIncrement(&session->ioCount_);
+
 	RecvPost(session);
 	ReleaseSession(session);
 }
-
-
-//void LanServer::RecvPost(Session* session)
-//{
-//	ZeroMemory(&session->recvOverlapped_.overlapped_, sizeof(WSAOVERLAPPED));
-//
-//	WSABUF wsaBuf;
-//	DWORD flags = 0;
-//
-//	wsaBuf.buf = session->recvPacket_->GetRearBufferPtr();
-//	wsaBuf.len = session->recvPacket_->FreeSize();
-//
-//	int retval = WSARecv(session->socket_, &wsaBuf, 1, nullptr, &flags, (WSAOVERLAPPED*)&session->recvOverlapped_, NULL);
-//
-//	if (retval == SOCKET_ERROR)
-//	{
-//		int error = WSAGetLastError();
-//
-//		if (error == ERROR_IO_PENDING)
-//			return;
-//
-//		if (error == WSAECONNRESET || error == WSAESHUTDOWN)
-//		{
-//			ReleaseSession(session);
-//			return;
-//		}
-//
-//		// 10038 내가 연결을 끊었을때 (closesocket)
-//		// 세션 정리때 소켓을 닫는 구조라 이 에러가 정상적인 상황에선 불가능
-//		if (error == WSAENOTSOCK)
-//		{
-//			__debugbreak();
-//			ReleaseSession(session);
-//			return;
-//		}
-//
-//		// 정확한 원인은 모르나 내쪽에서 소켓 닫았을 확률 높은 것 같음
-//		if (error == WSAECONNABORTED)
-//		{
-//			ReleaseSession(session);
-//			return;
-//		}
-//
-//		LOG("NETWORK", ELOG::ERROR_LEVEL, "WSARecv() error=%d / id=0x%016llx", error, session->sessionId_);
-//		__debugbreak();
-//		ReleaseSession(session);
-//	}
-//}
-//
-//void LanServer::CompleteRecv(Session* session, int numOfBytes)
-//{
-// 	/// 추가
-//	session->lastRecvTime_ = GetTickCount64();
-// 
-//	int useSize = session->recvPacket_->UseSize();
-//	int processedBytes = 0;
-//	int totalBytes = numOfBytes + useSize;
-//	int remainBytes = totalBytes;
-//	int headerSize = sizeof(LAN_HEADER);
-//	bool completeFirstLoop = false;
-//
-//	if (totalBytes >= PACKET_CAPACITY)
-//	{
-//		LOG("NETWORK", ELOG::ERROR_LEVEL, "recvQueue full");
-//		ReleaseSession(session);
-//		return;
-//	}
-//
-//	session->recvPacket_->MoveWritePos(-useSize);
-//
-//	while (1)
-//	{
-//		if (remainBytes < headerSize)
-//			break;
-//
-//		/// 헤더 코드 확인
-//		unsigned char code = reinterpret_cast<LAN_HEADER*>(session->recvPacket_->GetHeaderPtr() + processedBytes)->code_;
-//
-//		if (code != NET_CODE)
-//		{
-//			LOG("NETWORK", ELOG::ERROR_LEVEL, "recv code error / id=0x%016llx", session->sessionId_);
-//			ReleaseSession(session);
-//			return;
-//		}
-//
-//		int bodySize = reinterpret_cast<LAN_HEADER*>(session->recvPacket_->GetHeaderPtr() + processedBytes)->size_;
-//
-//		if (bodySize < 0)
-//		{
-//			LOG("NETWORK", ELOG::ERROR_LEVEL, "recv body size error / id=0x%016llx", session->sessionId_);
-//			ReleaseSession(session);
-//			return;
-//		}
-//
-//		if (remainBytes - headerSize < bodySize)
-//			break;
-//
-//		if (!completeFirstLoop)
-//		{
-//			session->recvPacket_->MoveWritePos(headerSize + bodySize);
-//			session->recvPacket_->MoveReadPos(headerSize);
-//
-//			/// 디코딩
-//			session->recvPacket_->Decoding();
-//
-//			if (!session->recvPacket_->IsValidChecksum())
-//			{
-//				LOG("NETWORK", ELOG::ERROR_LEVEL, "recv checksum error / id=0x%016llx", session->sessionId_);
-//				ReleaseSession(session);
-//				return;
-//			}
-//
-//			processedBytes += (headerSize + bodySize);
-//			remainBytes = totalBytes - processedBytes;
-//
-//			++tps_recv_;
-//			OnRecv(session->sessionId_, session->recvPacket_);
-//
-//			completeFirstLoop = true;
-//
-//			// 테스트용
-//			//break;
-//		}
-//		else
-//		{
-//			Packet* packet = packetPool_.Alloc();
-//			packet->Clear(headerSize);
-//
-//			packet->Write(session->recvPacket_->GetHeaderPtr() + processedBytes, headerSize + bodySize);
-//			packet->MoveReadPos(headerSize);
-//
-//			/// 디코딩
-//			packet->Decoding();
-//
-//			if (!packet->IsValidChecksum())
-//			{
-//				LOG("NETWORK", ELOG::ERROR_LEVEL, "recv checksum error / id=0x%016llx", session->sessionId_);
-//				ReleaseSession(session);
-//
-//				packet->Free();
-//				return;
-//			}
-//
-//			processedBytes += (headerSize + bodySize);
-//			remainBytes = totalBytes - processedBytes;
-//
-//			++tps_recv_;
-//			OnRecv(session->sessionId_, packet);
-//
-//			packet->Free();
-//		}
-//	}
-//
-//	/// TODO: 삭제
-//	//while (1)
-//	//{
-//	//	if (remainBytes < headerSize)
-//	//		break;
-//
-//	//	LAN_HEADER* header = reinterpret_cast<LAN_HEADER*>(session->recvPacket_->GetHeaderPtr() + processedBytes);
-//
-//	//	if (header->code_ != NET_CODE)
-//	//	{
-//	//		ReleaseSession(session);
-//	//		return;
-//	//	}
-//
-//	//	int bodySize = header->size_;
-//
-//	//	if (bodySize < 0)
-//	//	{
-//	//		ReleaseSession(session);
-//	//		return;
-//	//	}
-//
-//	//	if (remainBytes - headerSize < bodySize)
-//	//		break;
-//
-//	//	int packetSize = headerSize + bodySize;
-//
-//
-//	//	Packet* packet = packetPool_.Alloc();
-//	//	packet->Clear(headerSize);
-//
-//	//	packet->Write(session->recvPacket_->GetHeaderPtr() + processedBytes, packetSize);
-//	//	packet->MoveReadPos(headerSize);
-//
-//	//	packet->Decoding();
-//
-//	//	if (!packet->IsValidChecksum())
-//	//	{
-//	//		ReleaseSession(session);
-//	//		packet->Free();
-//	//		return;
-//	//	}
-//
-//	//	processedBytes += packetSize;
-//	//	remainBytes = totalBytes - processedBytes;
-//
-//	//	++tps_recv_;
-//
-//	//	OnRecv(session->sessionId_, packet);
-//
-//	//	packet->Free();
-//	//}
-//
-//
-//	Packet* newPacket = packetPool_.Alloc();
-//	newPacket->Clear(headerSize);
-//
-//	if (remainBytes > 0)
-//	{
-//		newPacket->Write(session->recvPacket_->GetHeaderPtr() + processedBytes, remainBytes);
-//	}
-//
-//	session->recvPacket_->Free();
-//	session->recvPacket_ = newPacket;
-//
-//	// WSARecv() 이전에 호출
-//	InterlockedIncrement(&session->ioCount_);
-//	RecvPost(session);
-//	ReleaseSession(session);
-//}
 
 
 #define MAX_WSABUF 100
@@ -387,7 +171,8 @@ void LanServer::SendPost(Session* session)
 		session->sendPostQueue_.push(packet);
 	}
 
-	InterlockedIncrement(&session->ioCount_);
+	int c = InterlockedIncrement(&session->ioCount_);
+
 	int retval = WSASend(session->socket_, wsaBuf, count, nullptr, 0, (WSAOVERLAPPED*)&(session->sendOverlapped_), NULL);
 
 	if (retval == SOCKET_ERROR)
@@ -418,11 +203,6 @@ void LanServer::SendPost(Session* session)
 		ReleaseSession(session);
 		return;
 	}
-
-	if (InterlockedCompareExchange(&session->disconnectFlag_, 0, 0) == 1)
-	{
-		CancelIoEx(reinterpret_cast<HANDLE>(session->socket_), nullptr);
-	}
 }
 
 void LanServer::CompleteSend(Session* session, int numOfBytes)
@@ -451,7 +231,9 @@ void LanServer::CompleteSend(Session* session, int numOfBytes)
 
 void LanServer::ReleaseSession(Session* session)
 {
-	if (InterlockedDecrement(&session->ioCount_) == 0)
+	int c = InterlockedDecrement(&session->ioCount_);
+
+	if (c == 0)
 	{
 		if (InterlockedCompareExchange(&session->ioCount_, RELEASE_MASK, 0) != 0)
 			return;
@@ -460,6 +242,7 @@ void LanServer::ReleaseSession(Session* session)
 
 		session->Clear();
 		sessionCount_--;
+
 		//LOG("NETWORK", ELOG::SYSTEM_LEVEL, "session release / id=0x%016llx / so=0x%016llx", session->sessionId_, session->socket_);
 
 		/// accept 스레드 사용 시
@@ -470,7 +253,7 @@ void LanServer::ReleaseSession(Session* session)
 
 		/// AcceptEx() 사용 시
 		//AcceptPost(session);
-		
+
 		// 컨텐츠에 세션 종료를 알림
 		OnRelease(sessionId);
 	}
