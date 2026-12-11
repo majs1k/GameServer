@@ -16,8 +16,8 @@
 #include "../Rpc/RpcDispatcher.h"
 
 // HACK: 헤더 변경시 수정
-#define SEND_SIZE				1000
-#define RECV_SIZE				2000
+#define LANSERVER_SEND_SIZE				1000
+#define LANSERVER_RECV_SIZE				2000
 
 class Packet;
 
@@ -96,7 +96,6 @@ private:
 		uint64_t sessionId_;
 		std::string ip_;
 		int port_;
-		uint64_t acceptTime_;
 		uint64_t lastRecvTime_;
 
 		//RingBuffer sendQueue_{ SEND_SIZE };
@@ -104,7 +103,7 @@ private:
 		LockFreeQueue<Packet*> sendQueue_;
 		std::queue<Packet*> sendPostQueue_;
 
-		RingBuffer recvQueue_{ RECV_SIZE };
+		RingBuffer recvQueue_{ LANSERVER_RECV_SIZE };
 		//Packet* recvPacket_;
 
 		OverlappedEx sendOverlapped_;
@@ -138,10 +137,8 @@ private:
 	constexpr static int SESSION_INDEX_SHIFT = 48;
 	constexpr static int RELEASE_MASK = 0x00010000;
 
-	int acceptTimeoutMs;
 	int recvTimeoutMs;
 
-	void CheckAcceptTimeout();
 	void CheckRecvTimeout();
 
 protected:
@@ -190,7 +187,6 @@ protected:
 	std::atomic<int> tps_send_ = 0;
 	std::atomic<int> count_accept_ = 0;
 	std::atomic<int> count_disconnect_ = 0;
-	std::atomic<int> count_accept_timeout_ = 0;
 	std::atomic<int> count_recv_timeout_ = 0;
 	std::atomic<int> count_worker_ = 0;
 };

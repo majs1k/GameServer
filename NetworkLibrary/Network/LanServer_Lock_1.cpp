@@ -32,7 +32,6 @@ void LanServer_Lock::Session::Initialize(uint64_t sessionId, std::string& ip, in
 	sessionId_ = sessionId;
 	ip_ = ip;
 	port_ = port;
-	acceptTime_ = GetTickCount64();
 	lastRecvTime_ = 0;
 
 	ioCount_ = 1;
@@ -97,7 +96,6 @@ bool LanServer_Lock::Start(std::string ip, int port, int sessionMax, int concurr
 	workerMax_ = workerMax;
 	count_worker_ = workerMax_;
 
-	acceptTimeoutMs = g_Config.GetInt("TIMEOUT") * 1000;
 	recvTimeoutMs = g_Config.GetInt("TIMEOUT") * 1000;
 
 	listenSocket_ = socket(AF_INET, SOCK_STREAM, 0);

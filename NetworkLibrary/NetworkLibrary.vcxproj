@@ -210,7 +210,6 @@
     <ClCompile Include="Network\NetServer_3.cpp" />
     <ClCompile Include="Network\NetServer_2.cpp" />
     <ClCompile Include="Network\NetServer_1.cpp" />
-    <ClCompile Include="Network\NetServer_Group.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

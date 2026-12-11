@@ -131,7 +131,6 @@ public:
 		winner_ = stone;
 	}
 
-
 private:
 
 	// 가로 세로 대각 대각

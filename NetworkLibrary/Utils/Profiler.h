@@ -83,7 +83,7 @@ private:
 		int64_t minTime_ = INT_MAX;
 		int64_t maxTime_ = 0;
 		int64_t call_ = 0;
-		LARGE_INTEGER startTime_;
+		LARGE_INTEGER startTime_{};
 	};
 
 	struct Profile

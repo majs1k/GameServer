@@ -41,7 +41,7 @@ public:
 		return curTime_;
 	}
 
-	float DeltaTime() const
+	int DeltaTimeMS() const
 	{
 		return deltaTime_;
 	}

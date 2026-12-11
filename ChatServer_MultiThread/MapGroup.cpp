@@ -9,28 +9,22 @@ MapGroup::MapGroup(ChatServer_Multi* server)
 {
 	server_ = server;
 
-	rpc_.owner_ = server_;
 	groupDispatcher_.stub_ = this;
 }
 
-void MapGroup::OnGroupJoin(uint64_t sessionId)
+bool MapGroup::OnGroupJoin(uint64_t sessionId)
 {
-	tps_update_++;
-	count_join_++;
-
 	Player* player;
 
 	{
-		std::lock_guard<std::mutex> lock(server_->tempLock_);
+		std::lock_guard<std::mutex> lock(server_->mapLock_);
 
-		auto it = server_->tempSessionIdToPlayerMap_.find(sessionId);
+		auto it = server_->sessionIdToPlayer_.find(sessionId);
 
-		if (it == server_->tempSessionIdToPlayerMap_.end())
-			return;
+		if (it == server_->sessionIdToPlayer_.end())
+			return false;
 
 		player = it->second;
-
-		server_->tempSessionIdToPlayerMap_.erase(sessionId);
 	}
 
 	sessionIdToPlayer_.insert({ player->sessionId_ , player });
@@ -38,77 +32,32 @@ void MapGroup::OnGroupJoin(uint64_t sessionId)
 
 	sector_[player->sectorY_][player->sectorX_].push_back(player);
 
-	rpc_.SC_CHAT_RES_SECTOR_MOVE(sessionId, player->playerId_, player->sectorX_, player->sectorY_);
+	server_->rpc_.SC_CHAT_RES_SECTOR_MOVE(sessionId, player->playerId_, player->sectorX_, player->sectorY_);
 
 	LOG("CHATSERVER", ELOG::SYSTEM_LEVEL, "chat group join / session=%d / id=%d", player->sessionId_, player->playerId_);
+
+	return true;
 }
 
-void MapGroup::OnGroupLeave(uint64_t sessionId)
+bool MapGroup::OnGroupLeave(uint64_t sessionId)
 {
-	tps_update_++;
-	count_leave_++;
-
 	auto it = sessionIdToPlayer_.find(sessionId);
 
 	if (it == sessionIdToPlayer_.end())
-		return;
+		return false;
 
 	Player* player = it->second;
 
 	sessionIdToPlayer_.erase(player->sessionId_);
 	playerMap_.erase(player->playerId_);
-
-	{
-		std::lock_guard<std::mutex> lock(server_->tempLock_);
-
-		server_->tempSessionIdToPlayerMap_[sessionId] = player;
-	}
-
-	LOG("CHATSERVER", ELOG::SYSTEM_LEVEL, "chat group leave / session=%d / id=%d", player->sessionId_, player->playerId_);
-}
-
-void MapGroup::OnGroupRelease(uint64_t sessionId)
-{
-	tps_update_++;
-	count_release_++;
-
-	auto it = sessionIdToPlayer_.find(sessionId);
-
-	if (it == sessionIdToPlayer_.end())
-		return;
-
-	Player* player = it->second;
-
-	sessionIdToPlayer_.erase(sessionId);
-	playerMap_.erase({ player->playerId_ });
 	sector_[player->sectorY_][player->sectorX_].remove(player);
 
-	server_->globalPlayerMap_.erase({ player->playerId_ });
-
-	// + 다른 플레이어들에게 퇴장 알림
-
-	server_->playerPool_.Free(player);
-
-	LOG("CHATSERVER", ELOG::SYSTEM_LEVEL, "chat group release / session=%d / id=%d", player->sessionId_, player->playerId_);
+	LOG("CHATSERVER", ELOG::SYSTEM_LEVEL, "chat group leave / session=%d / id=%d", player->sessionId_, player->playerId_);
+	
+	return true;
 }
 
-void MapGroup::OnGroupRecv(uint64_t sessionId, Packet* packet)
-{
-	unsigned short type;
-	*packet >> type;
-
-	bool success;
-	tps_update_++;
-
-	success = groupDispatcher_.DispatchPacket(sessionId, packet, type);
-
-	if (!success)
-	{
-		server_->Disconnect(sessionId);
-	}
-}
-
-void MapGroup::OnGroupFrame()
+void MapGroup::OnGroupUpdate()
 {
 }
 
@@ -147,7 +96,7 @@ bool MapGroup::CS_CHAT_REQ_SECTOR_MOVE(uint64_t sessionId, int64_t playerId, ush
 	{
 		sector_[player->sectorY_][player->sectorX_].push_back(player);
 
-		rpc_.SC_CHAT_RES_SECTOR_MOVE(sessionId, player->playerId_, player->sectorX_, player->sectorY_);
+		server_->rpc_.SC_CHAT_RES_SECTOR_MOVE(sessionId, player->playerId_, player->sectorX_, player->sectorY_);
 		return true;
 	}
 
@@ -205,7 +154,7 @@ bool MapGroup::CS_CHAT_REQ_CHAT(uint64_t sessionId, int64_t playerId, Chat& chat
 	}
 
 	/// packet 재활용
-	rpc_.SC_CHAT_RES_CHAT(sessionIds, player->playerId_, player->email_, player->nickname_, chat);
+	server_->rpc_.SC_CHAT_RES_CHAT(sessionIds, player->playerId_, player->email_, player->nickname_, chat);
 	return true;
 }
 

@@ -62,6 +62,7 @@ private:
 	Monitor monitor{"ChatServer"};
 
 	MonitorClient monitorClient_;
+	bool isConnectedMonitor_ = false;
 
 	// ===================================================================================== //
 	// Player
@@ -136,17 +137,15 @@ private:
 	void ProcessPacket(uint64_t sessionId, Packet* packet, unsigned short protocol, unsigned short type = 0);
 
 	std::thread contentsThread_;
-	MemoryPoolTls<Message> messagePool_;
 	LockFreeQueue<Message*> messageQueue_;
+	MemoryPoolTls<Message> messagePool_;
+
 
 	// ===================================================================================== //
 	// DB
 	// ===================================================================================== //
 private:
 
-	// TODO: recursive?
-	std::mutex dbReadLock_;
-
-	MySQLTls mysql_;
-	RedisTls redis_;
+	MySQL mysql_;
+	Redis redis_;
 };

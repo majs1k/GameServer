@@ -5,8 +5,8 @@
 #include "../Utils/RingBuffer.h"
 #include "../Utils/LockFreeQueue.h"
 
-#define SEND_SIZE				10000
-#define RECV_SIZE				10000
+#define LANCLIENT_SEND_SIZE				10000
+#define LANSERVER_RECV_SIZE				10000
 
 class Packet;
 
@@ -38,7 +38,7 @@ private:
 		LockFreeQueue<Packet*> sendQueue_;
 		std::queue<Packet*> sendPostQueue_;
 
-		RingBuffer recvQueue_{ RECV_SIZE };
+		RingBuffer recvQueue_{ LANSERVER_RECV_SIZE };
 
 		OverlappedEx sendOverlapped_;
 		OverlappedEx recvOverlapped_;

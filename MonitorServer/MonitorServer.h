@@ -10,13 +10,24 @@
 #include "RPC/RpcStub.h"
 #include "Rpc/RpcProxy.h"
 #include "Utils/Monitor.h"
+#include "Database/MySQL.h"
 
+int MONITOR_DATA_TYPE_LOGIN_SERVER_RUN = 0;
 int MONITOR_DATA_TYPE_LOGIN_SERVER_CPU = 0;
 int MONITOR_DATA_TYPE_LOGIN_SERVER_MEM = 0;
 int MONITOR_DATA_TYPE_LOGIN_SESSION = 0;
 int MONITOR_DATA_TYPE_LOGIN_AUTH_TPS = 0;
 int MONITOR_DATA_TYPE_LOGIN_PACKET_POOL = 0;
 
+int TIME_LOGIN_SERVER_RUN = 0;
+int TIME_LOGIN_SERVER_CPU = 0;
+int TIME_LOGIN_SERVER_MEM = 0;
+int TIME_LOGIN_SESSION = 0;
+int TIME_LOGIN_AUTH_TPS = 0;
+int TIME_LOGIN_PACKET_POOL = 0;
+
+
+int MONITOR_DATA_TYPE_CHAT_SERVER_RUN = 0;
 int MONITOR_DATA_TYPE_CHAT_SERVER_CPU = 0;
 int MONITOR_DATA_TYPE_CHAT_SERVER_MEM = 0;
 int MONITOR_DATA_TYPE_CHAT_SESSION = 0;
@@ -25,12 +36,7 @@ int MONITOR_DATA_TYPE_CHAT_UPDATE_TPS = 0;
 int MONITOR_DATA_TYPE_CHAT_PACKET_POOL = 0;
 int MONITOR_DATA_TYPE_CHAT_UPDATEMSG_POOL = 0;
 
-int TIME_LOGIN_SERVER_CPU = 0;
-int TIME_LOGIN_SERVER_MEM = 0;
-int TIME_LOGIN_SESSION = 0;
-int TIME_LOGIN_AUTH_TPS = 0;
-int TIME_LOGIN_PACKET_POOL = 0;
-
+int TIME_CHAT_SERVER_RUN = 0;
 int TIME_CHAT_SERVER_CPU = 0;
 int TIME_CHAT_SERVER_MEM = 0;
 int TIME_CHAT_SESSION = 0;
@@ -39,11 +45,60 @@ int TIME_CHAT_UPDATE_TPS = 0;
 int TIME_CHAT_PACKET_POOL = 0;
 int TIME_CHAT_UPDATEMSG_POOL = 0;
 
+struct MonitorStat
+{
+	long long sum = 0;
+	long long count = 0;
+
+	int min = (std::numeric_limits<int>::max)();
+	int max = (std::numeric_limits<int>::min)();
+
+	void Add(int value)
+	{
+		sum += value;
+		count++;
+
+		if (value < min)
+			min = value;
+
+		if (value > max)
+			max = value;
+	}
+
+	void Reset()
+	{
+		sum = 0;
+		count = 0;
+		min = (std::numeric_limits<int>::max)();
+		max = (std::numeric_limits<int>::min)();
+	}
+};
+
+// LoginServer 통계
+MonitorStat loginServerRunStat_;
+MonitorStat loginServerCpuStat_;
+MonitorStat loginServerMemStat_;
+MonitorStat loginSessionStat_;
+MonitorStat loginAuthTpsStat_;
+MonitorStat loginPacketPoolStat_;
+
+// ChatServer 통계
+MonitorStat chatServerRunStat_;
+MonitorStat chatServerCpuStat_;
+MonitorStat chatServerMemStat_;
+MonitorStat chatSessionStat_;
+MonitorStat chatPlayerStat_;
+MonitorStat chatUpdateTpsStat_;
+MonitorStat chatPacketPoolStat_;
+MonitorStat chatUpdateMsgPoolStat_;
+
 class MonitorLanServer;
+
 
 class MonitorNetServer : public NetServer, public RpcStub
 {
 	friend class MonitorLanServer;
+
 public:
 
 	MonitorNetServer()
@@ -61,29 +116,29 @@ public:
 
 private:
 
-	bool OnConnectionRequest(const std::string& ip, int port) override { return true; }
-	void OnAccept(uint64_t sessionId) override
+	bool OnConnectionRequest(const std::string& ip, int port) override 
 	{
-		printf("monitoring tool connected\n"); 
+		return true;
 	}
 
-	void OnRelease(uint64_t sessionId) override 
+	void OnAccept(uint64_t sessionId) override
+	{
+		printf("monitoring tool connected\n");
+	}
+
+	void OnRelease(uint64_t sessionId) override
 	{
 		printf("monitoring tool released\n");
 	}
 
-	void OnRecv(uint64_t sessionId, Packet* packet) override 
+	void OnRecv(uint64_t sessionId, Packet* packet) override
 	{
 		unsigned short type;
 		*packet >> type;
 
 		bool success;
 
-		{
-			std::lock_guard<std::mutex> lock(contentsLock_);
-			
-			success = rpcDispatcher_.DispatchPacket(sessionId, packet, type);
-		}
+		success = rpcDispatcher_.DispatchPacket(sessionId, packet, type);
 
 		if (!success)
 		{
@@ -91,15 +146,15 @@ private:
 		}
 	}
 
-	void Monitoring() override {}
-
 	// ===================================================================================== //
 	// Monitor
 	// ===================================================================================== //
 private:
 
+	void Monitoring() override {}
+
 	CpuUsage cpuUsage;
-	Monitor monitor;
+	Monitor monitor{ "MonitorServer" };
 
 	// ===================================================================================== //
 	// RPC
@@ -122,11 +177,12 @@ private:
 		return true;
 	}
 
-	const std::string LOGIN_KEY = "ajfw@!cv980dSZ[fje#@fdj123948djf";
+	RpcProxy rpc_;
 
-	std::vector<uint64_t> monitorToolIds_;
-
-	std::mutex contentsLock_;
+	// ===================================================================================== //
+	// Contents
+	// ===================================================================================== //
+private:
 
 	static void ContentsThread(MonitorNetServer* server)
 	{
@@ -139,28 +195,13 @@ private:
 
 		while (1)
 		{
+			cpuUsage.UpdateCpuTime();
+			monitor.Update();
+
+			int t = static_cast<int>(time(nullptr));
+
 			for (auto& sessionId : monitorToolIds_)
 			{
-
-				//rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_LOGIN_SERVER_CPU, MONITOR_DATA_TYPE_LOGIN_SERVER_CPU, TIME_LOGIN_SERVER_CPU);
-				//rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_LOGIN_SERVER_MEM, MONITOR_DATA_TYPE_LOGIN_SERVER_MEM, TIME_LOGIN_SERVER_MEM);
-				//rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_LOGIN_SESSION, MONITOR_DATA_TYPE_LOGIN_SESSION, TIME_LOGIN_SESSION);
-				//rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_LOGIN_AUTH_TPS, MONITOR_DATA_TYPE_LOGIN_AUTH_TPS, TIME_LOGIN_AUTH_TPS);
-				//rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_LOGIN_PACKET_POOL, MONITOR_DATA_TYPE_LOGIN_PACKET_POOL, TIME_LOGIN_PACKET_POOL);
-
-				//rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_CHAT_SERVER_CPU, MONITOR_DATA_TYPE_CHAT_SERVER_CPU, TIME_CHAT_SERVER_CPU);
-				//rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_CHAT_SERVER_MEM, MONITOR_DATA_TYPE_CHAT_SERVER_MEM, TIME_CHAT_SERVER_MEM);
-				//rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_CHAT_SESSION, MONITOR_DATA_TYPE_CHAT_SESSION, TIME_CHAT_SESSION);
-				//rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_CHAT_PLAYER, MONITOR_DATA_TYPE_CHAT_PLAYER, TIME_CHAT_PLAYER);
-				//rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_CHAT_UPDATE_TPS, MONITOR_DATA_TYPE_CHAT_UPDATE_TPS, TIME_CHAT_UPDATE_TPS);
-				//rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_CHAT_PACKET_POOL, MONITOR_DATA_TYPE_CHAT_PACKET_POOL, TIME_CHAT_PACKET_POOL);
-				//rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_CHAT_UPDATEMSG_POOL, MONITOR_DATA_TYPE_CHAT_UPDATEMSG_POOL, TIME_CHAT_UPDATEMSG_POOL);
-
-				cpuUsage.UpdateCpuTime();
-				monitor.Update();
-
-				int t = static_cast<int>(time(nullptr));
-
 				rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_MONITOR_CPU_TOTAL, static_cast<int>(cpuUsage.ProcessorTotal()), t);
 				rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_MONITOR_NONPAGED_MEMORY, static_cast<int>(monitor.NonpagedPoolMB()), t);
 				rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_MONITOR_NETWORK_RECV, static_cast<int>(monitor.NetworkRecvKB()), t);
@@ -175,9 +216,9 @@ private:
 
 	std::thread contentsThread_;
 
-	RpcProxy rpc_;
+	std::vector<uint64_t> monitorToolIds_;
+	const std::string LOGIN_KEY = "ajfw@!cv980dSZ[fje#@fdj123948djf";
 };
-
 
 
 class MonitorLanServer : public LanServer
@@ -186,14 +227,11 @@ public:
 
 	MonitorNetServer* netServer_ = nullptr;
 
-	void SetNetServer(MonitorNetServer* server)
-	{
-		netServer_ = server;
-	}
-
 	MonitorLanServer()
 	{
 		writeThread_ = std::thread(WriteThread, this);
+
+		CreateTable();
 	}
 
 	~MonitorLanServer()
@@ -288,7 +326,23 @@ private:
 	{
 		switch (dataType)
 		{
+		case dfMONITOR_DATA_TYPE_LOGIN_SERVER_RUN:
+
+			loginServerRunStat_.Add(dataValue);
+
+			MONITOR_DATA_TYPE_LOGIN_SERVER_RUN = dataValue;
+			TIME_LOGIN_SERVER_RUN = timeStamp;
+
+			for (auto& sessionId : netServer_->monitorToolIds_)
+			{
+				netServer_->rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_LOGIN_SERVER_RUN, MONITOR_DATA_TYPE_LOGIN_SERVER_RUN, TIME_LOGIN_SERVER_RUN);
+			}
+
+			break;
+
 		case dfMONITOR_DATA_TYPE_LOGIN_SERVER_CPU:
+
+			loginServerCpuStat_.Add(dataValue);
 
 			MONITOR_DATA_TYPE_LOGIN_SERVER_CPU = dataValue;
 			TIME_LOGIN_SERVER_CPU = timeStamp;
@@ -302,6 +356,8 @@ private:
 
 		case dfMONITOR_DATA_TYPE_LOGIN_SERVER_MEM:
 
+			loginServerMemStat_.Add(dataValue);
+
 			MONITOR_DATA_TYPE_LOGIN_SERVER_MEM = dataValue;
 			TIME_LOGIN_SERVER_MEM = timeStamp;
 
@@ -313,6 +369,8 @@ private:
 			break;
 
 		case dfMONITOR_DATA_TYPE_LOGIN_SESSION:
+
+			loginSessionStat_.Add(dataValue);
 
 			MONITOR_DATA_TYPE_LOGIN_SESSION = dataValue;
 			TIME_LOGIN_SESSION = timeStamp;
@@ -326,6 +384,8 @@ private:
 
 		case dfMONITOR_DATA_TYPE_LOGIN_AUTH_TPS:
 
+			loginAuthTpsStat_.Add(dataValue);
+
 			MONITOR_DATA_TYPE_LOGIN_AUTH_TPS = dataValue;
 			TIME_LOGIN_AUTH_TPS = timeStamp;
 
@@ -338,6 +398,8 @@ private:
 
 		case dfMONITOR_DATA_TYPE_LOGIN_PACKET_POOL:
 
+			loginPacketPoolStat_.Add(dataValue);
+
 			MONITOR_DATA_TYPE_LOGIN_PACKET_POOL = dataValue;
 			TIME_LOGIN_PACKET_POOL = timeStamp;
 
@@ -348,7 +410,24 @@ private:
 
 			break;
 
+
+		case dfMONITOR_DATA_TYPE_CHAT_SERVER_RUN:
+
+			chatServerRunStat_.Add(dataValue);
+
+			MONITOR_DATA_TYPE_CHAT_SERVER_RUN = dataValue;
+			TIME_CHAT_SERVER_RUN = timeStamp;
+
+			for (auto& sessionId : netServer_->monitorToolIds_)
+			{
+				netServer_->rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_CHAT_SERVER_RUN, MONITOR_DATA_TYPE_CHAT_SERVER_RUN, TIME_CHAT_SERVER_RUN);
+			}
+
+			break;
+
 		case dfMONITOR_DATA_TYPE_CHAT_SERVER_CPU:
+
+			chatServerCpuStat_.Add(dataValue);
 
 			MONITOR_DATA_TYPE_CHAT_SERVER_CPU = dataValue;
 			TIME_CHAT_SERVER_CPU = timeStamp;
@@ -362,6 +441,8 @@ private:
 
 		case dfMONITOR_DATA_TYPE_CHAT_SERVER_MEM:
 
+			chatServerMemStat_.Add(dataValue);
+
 			MONITOR_DATA_TYPE_CHAT_SERVER_MEM = dataValue;
 			TIME_CHAT_SERVER_MEM = timeStamp;
 
@@ -373,6 +454,8 @@ private:
 			break;
 
 		case dfMONITOR_DATA_TYPE_CHAT_SESSION:
+
+			chatSessionStat_.Add(dataValue);
 
 			MONITOR_DATA_TYPE_CHAT_SESSION = dataValue;
 			TIME_CHAT_SESSION = timeStamp;
@@ -386,6 +469,8 @@ private:
 
 		case dfMONITOR_DATA_TYPE_CHAT_PLAYER:
 
+			chatPlayerStat_.Add(dataValue);
+
 			MONITOR_DATA_TYPE_CHAT_PLAYER = dataValue;
 			TIME_CHAT_PLAYER = timeStamp;
 
@@ -397,6 +482,8 @@ private:
 			break;
 
 		case dfMONITOR_DATA_TYPE_CHAT_UPDATE_TPS:
+
+			chatUpdateTpsStat_.Add(dataValue);
 
 			MONITOR_DATA_TYPE_CHAT_UPDATE_TPS = dataValue;
 			TIME_CHAT_UPDATE_TPS = timeStamp;
@@ -410,6 +497,8 @@ private:
 
 		case dfMONITOR_DATA_TYPE_CHAT_PACKET_POOL:
 
+			chatPacketPoolStat_.Add(dataValue);
+
 			MONITOR_DATA_TYPE_CHAT_PACKET_POOL = dataValue;
 			TIME_CHAT_PACKET_POOL = timeStamp;
 
@@ -421,6 +510,8 @@ private:
 			break;
 
 		case dfMONITOR_DATA_TYPE_CHAT_UPDATEMSG_POOL:
+
+			chatUpdateMsgPoolStat_.Add(dataValue);
 
 			MONITOR_DATA_TYPE_CHAT_UPDATEMSG_POOL = dataValue;
 			TIME_CHAT_UPDATEMSG_POOL = timeStamp;
@@ -439,16 +530,152 @@ private:
 		return true;
 	}
 
+	void CreateTable()
+	{
+		//mysql_.Execute(
+		//	"DROP TABLE users;"
+		//);
+
+		mysql_.Execute(
+			"CREATE TABLE IF NOT EXISTS monitorlog ("
+			"no BIGINT NOT NULL AUTO_INCREMENT,"
+			"logtime DATETIME,"
+			"serverno INT NOT NULL,"
+			"type INT NOT NULL,"
+			"avr DOUBLE,"
+			"min DOUBLE,"
+			"max DOUBLE,"
+			"PRIMARY KEY (no)"
+			")"
+		);
+	}
+
 	static void WriteThread(MonitorLanServer* server)
 	{
-		// TODO: DB에 모니터링 정보 저장
-
-		// TODO: 10분 단위
-		Sleep(1000);
+		server->WriteFunc();
 	}
+
+	void WriteFunc()
+	{
+		TickController tickController(1);
+		int count = 0;
+		int cycle = 60 * 10;
+
+		while (1)
+		{
+			count++;
+
+			if (count % cycle == 0)
+			{
+				// 일정 시간 기준으로 모니터링 로그 찍음 (현재 10분)
+				{
+					std::lock_guard<std::mutex> lock(contentsLock_);
+
+					// ============================================
+					// LoginServer (serverno = 1)
+					// ============================================
+
+					{
+						std::string query =
+							"INSERT INTO monitorlog "
+							"(logtime, serverno, type, avr, min, max) VALUES ";
+
+						bool first = true;
+
+						std::pair<int, MonitorStat*> stats[] =
+						{
+							{ dfMONITOR_DATA_TYPE_LOGIN_SERVER_RUN, &loginServerRunStat_ },
+							{ dfMONITOR_DATA_TYPE_LOGIN_SERVER_CPU, &loginServerCpuStat_ },
+							{ dfMONITOR_DATA_TYPE_LOGIN_SERVER_MEM, &loginServerMemStat_ },
+							{ dfMONITOR_DATA_TYPE_LOGIN_SESSION, &loginSessionStat_ },
+							{ dfMONITOR_DATA_TYPE_LOGIN_AUTH_TPS, &loginAuthTpsStat_ },
+							{ dfMONITOR_DATA_TYPE_LOGIN_PACKET_POOL, &loginPacketPoolStat_ }
+						};
+
+						for (auto& [type, stat] : stats)
+						{
+							if (stat->count == 0)
+								continue;
+
+							if (!first)
+								query += ", ";
+
+							double avr = static_cast<double>(stat->sum) / stat->count;
+
+							query += "(NOW(), 1, "
+								+ std::to_string(type) + ", "
+								+ std::to_string(avr) + ", "
+								+ std::to_string(stat->min) + ", "
+								+ std::to_string(stat->max) + ")";
+
+							first = false;
+
+							stat->Reset();
+						}
+
+						if (!first)
+							mysql_.Execute(query.c_str());
+					}
+
+
+					// ============================================
+					// ChatServer (serverno = 2)
+					// ============================================
+
+					{
+						std::string query =
+							"INSERT INTO monitorlog "
+							"(logtime, serverno, type, avr, min, max) VALUES ";
+
+						bool first = true;
+
+						std::pair<int, MonitorStat*> stats[] =
+						{
+							{ dfMONITOR_DATA_TYPE_CHAT_SERVER_RUN, &chatServerRunStat_ },
+							{ dfMONITOR_DATA_TYPE_CHAT_SERVER_CPU, &chatServerCpuStat_ },
+							{ dfMONITOR_DATA_TYPE_CHAT_SERVER_MEM, &chatServerMemStat_ },
+							{ dfMONITOR_DATA_TYPE_CHAT_SESSION, &chatSessionStat_ },
+							{ dfMONITOR_DATA_TYPE_CHAT_PLAYER, &chatPlayerStat_ },
+							{ dfMONITOR_DATA_TYPE_CHAT_UPDATE_TPS, &chatUpdateTpsStat_ },
+							{ dfMONITOR_DATA_TYPE_CHAT_PACKET_POOL, &chatPacketPoolStat_ },
+							{ dfMONITOR_DATA_TYPE_CHAT_UPDATEMSG_POOL, &chatUpdateMsgPoolStat_ }
+						};
+
+						for (auto& [type, stat] : stats)
+						{
+							if (stat->count == 0)
+								continue;
+
+							if (!first)
+								query += ", ";
+
+							double avr = static_cast<double>(stat->sum) / stat->count;
+
+							query += "(NOW(), 2, "
+								+ std::to_string(type) + ", "
+								+ std::to_string(avr) + ", "
+								+ std::to_string(stat->min) + ", "
+								+ std::to_string(stat->max) + ")";
+
+							first = false;
+
+							stat->Reset();
+						}
+
+						if (!first)
+							mysql_.Execute(query.c_str());
+					}
+				}
+			}
+
+			//Sleep(1000);
+			tickController.Update();
+		}
+	}
+
+	MySQL mysql_;
 
 	std::thread writeThread_;
 
 	std::mutex contentsLock_;
-
 };

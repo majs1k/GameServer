@@ -1,5 +1,6 @@
 #pragma once
 #include "Utils/Group.h"
+#include "RPC/RpcStub.h"
 #include "Player.h"
 
 class ChatServer_Multi;
@@ -13,17 +14,13 @@ public:
 
 	MapGroup(ChatServer_Multi* server);
 
-	virtual void OnGroupJoin(uint64_t sessionId);
-	virtual void OnGroupLeave(uint64_t sessionId);
-	virtual void OnGroupRelease(uint64_t sessionId);
-	virtual void OnGroupRecv(uint64_t sessionId, Packet* packet);
-	virtual void OnGroupFrame();
+	bool OnGroupJoin(uint64_t sessionId) override;
+	bool OnGroupLeave(uint64_t sessionId) override;
+	void OnGroupUpdate() override;
 
 	bool CS_CHAT_REQ_SECTOR_MOVE(uint64_t sessionId, int64_t playerId, ushort sectorX, ushort sectorY) override;
 	bool CS_CHAT_REQ_CHAT(uint64_t sessionId, int64_t playerId, Chat& chat) override;
 	bool CS_CHAT_REQ_HEARTBEAT(uint64_t sessionId) override;
-
-	RpcProxy rpc_;
 
 private:
 
@@ -38,9 +35,4 @@ private:
 	std::unordered_map<int64_t, Player*> playerMap_;
 
 	std::list<Player*> sector_[SECTOR_HEIGHT][SECTOR_WIDTH];
-
-	std::atomic<int> tps_update_ = 0;
-	std::atomic<int> count_join_ = 0;
-	std::atomic<int> count_leave_ = 0;
-	std::atomic<int> count_release_ = 0;
 };

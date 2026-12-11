@@ -74,7 +74,7 @@ bool LanServer::SendPacket(uint64_t sessionId, Packet* packet)
 	// HACK: 헤더 변경시 수정
 	packet->SetLanHeader();
 
-	if (session->sendQueue_.Size() >= SEND_SIZE)
+	if (session->sendQueue_.Size() >= LANSERVER_SEND_SIZE)
 	{
 		Disconnect(sessionId);
 		// 세션 보장용 카운트 감소
@@ -112,7 +112,6 @@ void LanServer::SchedulerThread(LanServer* server)
 	{
 		if (cnt % 10 == 0)
 		{
-			server->CheckAcceptTimeout();
 			server->CheckRecvTimeout();
 		}
 
@@ -122,32 +121,6 @@ void LanServer::SchedulerThread(LanServer* server)
 
 		//Sleep(1'000);
 		tickController.Update();
-	}
-}
-
-void LanServer::CheckAcceptTimeout()
-{
-	for (auto& session : sessions_)
-	{
-		uint64_t sessionId = session->sessionId_;
-
-		if (session->ioCount_ == 0)
-			continue;
-
-		if (session->ioCount_ & RELEASE_MASK)
-			continue;
-
-		if (session->lastRecvTime_ != 0)
-			continue;
-
-		int64_t timeDiff = GetTickCount64() - session->acceptTime_;
-
-		if (timeDiff > acceptTimeoutMs)
-		{
-			//__debugbreak();
-			count_accept_timeout_++;
-			Disconnect(sessionId);
-		}
 	}
 }
 

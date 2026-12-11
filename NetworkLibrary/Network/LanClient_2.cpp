@@ -19,7 +19,7 @@ bool LanClient::SendPacket(uint64_t sessionId, Packet* packet)
 	// HACK: 헤더 변경시 수정
 	packet->SetLanHeader();
 
-	if (session_->sendQueue_.Size() >= SEND_SIZE)
+	if (session_->sendQueue_.Size() >= LANCLIENT_SEND_SIZE)
 	{
 		Disconnect(sessionId);
 		return false;

@@ -42,6 +42,7 @@ private:
 	Monitor monitor{ "LoginServer" };
 
 	MonitorClient monitorClient_;
+	bool isConnectedMonitor_ = false;
 
 	// ===================================================================================== //
 	// RPC

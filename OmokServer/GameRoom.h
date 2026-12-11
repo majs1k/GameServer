@@ -6,58 +6,27 @@
 #include "OmokGame.h"
 #include "Utils/TickController.h"
 
+
+
+// 추후 수정: 방은 방의 역할만 하면 되지 게임 로직의 역할까지 하면 안됨...
 class GameRoom
 {
 private:
 
-	int roomId_;
-
-	Player* blackPlayer_ = nullptr;
-	Player* whitePlayer_ = nullptr;
-
-	int playerCount_ = 0;
+	// 0 - balck / 1- white
+	std::vector<Player*> players_;
 
 	OmokGame omokGame_{};
 
 public:
 
-	GameRoom(int roomId)
+	void StartGame(Player* p1, Player* p2)
 	{
-		roomId_ = roomId;
-	}
+		players_.push_back(p1);
+		players_.push_back(p2);
 
-	bool EnterGameRoom(Player* player)
-	{
-		if (blackPlayer_ == nullptr)
-		{
-			blackPlayer_ = player;
-			player->stone_ = STONE::BLACK;
-			player->gameRoom_ = this;
-			player->state_ = PLAYER_STATE::GAMEROOM;
-
-			playerCount_++;
-
-			return true;
-		}
-		else if (whitePlayer_ == nullptr)
-		{
-			whitePlayer_ = player;
-			player->stone_ = STONE::WHITE;
-			player->gameRoom_ = this;
-			player->state_ = PLAYER_STATE::GAMEROOM;
-
-			playerCount_++;
-
-			return true;
-		}
-		else
-			return false;
-	}
-
-	void StartGame()
-	{
-		PlayerInfo blackInfo = blackPlayer_->ToInfo();
-		PlayerInfo whiteInfo = whitePlayer_->ToInfo();
+		p1->gameRoom_ = this;
+		p1->state_ = PLAYER_STATE::GAMEROOM;
 
 		// 흑인지 백인지 정보 전달 추가
 		g_RpcProxy.ResStartMatch(blackPlayer_->sessionId_, STONE::BLACK, whiteInfo);
@@ -85,54 +54,10 @@ public:
 		}
 	}
 
-	Player* GetOpponentPlayer(Player* player) const
-	{
-		if (player == blackPlayer_)
-			return whitePlayer_;
-		else if (player == whitePlayer_)
-			return blackPlayer_;
-		else
-			return nullptr;
-	}
-
-	void Update()
-	{
-		if (omokGame_.IsGameOver())
-			return;
-
-		// 초 단위로 타이머 업데이트
-		omokGame_.UpdateTurnTimer(TickController::Instance().DeltaTime() / 1000);
-
-		if (omokGame_.IsGameOver())
-		{
-			Player* loser = GetPlayer(omokGame_.GetTurn());
-
-			EndGame(GetOpponentPlayer(loser));
-
-			return;
-		}
-	}
-
 	bool LeaveRoom(Player* player)
 	{
 		if (player == nullptr)
 			return false;
-
-		if (player != whitePlayer_ && player != blackPlayer_)
-			return false;
-
-		playerCount_--;
-
-		g_RpcProxy.ResLeaveRoom(player->sessionId_, player->playerId_);
-
-		if (playerCount_ <= 0)
-		{
-			// 두 명 다 나간 경우 방 삭제
-			return true;
-		}
-
-		g_RpcProxy.ResLeaveRoom(GetOpponentPlayer(player)->sessionId_, player->playerId_);
-
 
 		if (!omokGame_.IsGameOver())
 		{
@@ -140,31 +65,13 @@ public:
 			EndGame(GetOpponentPlayer(player));
 		}
 
-		// 처리가 전부 끝난후 nullptr로 변경. 안 그러면 메모리 접근 에러 발생
-		if (player == whitePlayer_)
-			whitePlayer_ = nullptr;
-		else if (player == blackPlayer_)
-			blackPlayer_ = nullptr;
-
-		player->gameRoom_ = nullptr;
+		if (playerCount_ <= 0)
+		{
+			// 두 명 다 나간 경우 방 삭제
+			return true;
+		}
 
 		return false;
-	}
-
-	int GetRoomId() const
-	{
-		return roomId_;
-	}
-
-	bool IsEmpty() const
-	{
-		return blackPlayer_ == nullptr && whitePlayer_ == nullptr;
-	}
-
-	void BraodcastChat(Player* player, std::string& message)
-	{
-		g_RpcProxy.ResChat(blackPlayer_->sessionId_, player->playerId_, message);
-		g_RpcProxy.ResChat(whitePlayer_->sessionId_, player->playerId_, message);
 	}
 
 private:
@@ -189,27 +96,6 @@ private:
 
 		return;
 	}
-
-	bool IsMyTurn(Player* player) const
-	{
-		if (player->stone_ == omokGame_.GetTurn())
-			return true;
-		else
-			return false;
-	}
-
-	Player* GetPlayer(STONE stone) const
-	{
-		if (blackPlayer_->stone_ == stone)
-			return blackPlayer_;
-
-		else if (whitePlayer_->stone_ == stone)
-			return whitePlayer_;
-
-		else
-			return nullptr;
-	}
-
 };
 
 
@@ -217,60 +103,23 @@ class GameRoomManager
 {
 private:
 
-	std::unordered_map<int, std::unique_ptr<GameRoom>> rooms_;
-
-	int nextRoomId_ = 1;
-
-	PlayerManager* playerManager_;
+	std::vector<GameRoom*> rooms_;
 
 public:
 
-	void SetPlayerManager(PlayerManager* playerManager)
-	{
-		playerManager_ = playerManager;
-	}
-
 	GameRoom* CreateRoom(Player* player1, Player* player2)
 	{
-		int roomId = nextRoomId_++;
+		GameRoom* room = new GameRoom();
 
-		auto room = std::make_unique<GameRoom>(roomId);
+		room->StartGame();
 
-		GameRoom* roomPtr = room.get();
+		rooms_.push_back(room);
 
-		roomPtr->EnterGameRoom(player1);
-		roomPtr->EnterGameRoom(player2);
-
-
-		// 다른 로비 플레이어들에게 상태 변경 알림
-		for (auto& p : playerManager_->GetPlayers())
-		{
-			if (p.second == player1 || p.second == player2)
-				continue;
-			if (p.second->state_ != PLAYER_STATE::LOBBY)
-				continue;
-
-			g_RpcProxy.ResChangePlayerState(p.second->sessionId_, player1->playerId_, player1->state_);
-			g_RpcProxy.ResChangePlayerState(p.second->sessionId_, player2->playerId_, player2->state_);
-		}
-
-		roomPtr->StartGame();
-
-		rooms_.emplace(roomId, std::move(room));
-
-		return roomPtr;
+		return room;
 	}
 
-	void RemoveRoom(int roomId)
+	void RemoveRoom(GameRoom* room)
 	{
-		rooms_.erase(roomId);
-	}
-
-	void Update()
-	{
-		for (auto& r : rooms_)
-		{
-			r.second->Update();
-		}
+		rooms_.erase(room);
 	}
 };

@@ -20,7 +20,9 @@ ChatServer::ChatServer()
 
 	contentsThread_ = std::thread(ContentsThread, this);
 
-	//monitorClient_.Connect("127.0.0.1", 10002);
+	/// 모니터링 필요 없을 시 아래 주석 처리
+	monitorClient_.Connect("127.0.0.1", 10002);
+	isConnectedMonitor_ = true;
 }
 
 ChatServer::~ChatServer()
@@ -75,9 +77,7 @@ void ChatServer::Monitoring()
 	printf("%14s : %8d\n", "Accept", count_accept_.load());
 	printf("%14s : %8d\n", "Discon", count_disconnect_.load());
 	printf("%14s : %8d\n", "DupLogin", count_dupLogin_.load());
-	printf("%14s : %8d\n", "AcptTimeout", count_accept_timeout_.load());
-	printf("%14s : %8d\n", "IdleTimeout", count_recv_timeout_.load());
-	printf("%14s : %8d\n", "RecvTimeMax", static_cast<int>(firstRecvTimeMax_));
+	printf("%14s : %8d\n", "Timeout", count_recv_timeout_.load());
 	printf("%14s : %8d / %2d\n", "Worker", count_worker_.load(), workerMax_);
 	printf("%14s : %8d\n\n", "MessageQ", messageQueue_.Size());
 
@@ -107,15 +107,19 @@ void ChatServer::Monitoring()
 	printf("%14s : %8.2f KB/s\n", "Network Recv", monitor.NetworkRecvKB());
 	printf("%14s : %8.2f KB/s\n\n", "Network Send", monitor.NetworkSendKB());
 
-	int t = static_cast<int>(time(nullptr));
+	if (isConnectedMonitor_)
+	{
+		int t = static_cast<int>(time(nullptr));
 
-	//monitorClient_.SS_MONITOR_REQ_UPDATE(0, dfMONITOR_DATA_TYPE_CHAT_SERVER_CPU, static_cast<int>(cpuUsage.ProcessTotal()), t);
-	//monitorClient_.SS_MONITOR_REQ_UPDATE(0, dfMONITOR_DATA_TYPE_CHAT_SERVER_MEM, static_cast<int>(monitor.PrivateMemoryMB()), t);
-	//monitorClient_.SS_MONITOR_REQ_UPDATE(0, dfMONITOR_DATA_TYPE_CHAT_SESSION, sessionCount_.load(), t);
-	//monitorClient_.SS_MONITOR_REQ_UPDATE(0, dfMONITOR_DATA_TYPE_CHAT_PLAYER, static_cast<int>(playerMap_.size()), t);
-	//monitorClient_.SS_MONITOR_REQ_UPDATE(0, dfMONITOR_DATA_TYPE_CHAT_UPDATE_TPS, tps_update, t);
-	//monitorClient_.SS_MONITOR_REQ_UPDATE(0, dfMONITOR_DATA_TYPE_CHAT_PACKET_POOL, packetPool_.Capacity(), t);
-	//monitorClient_.SS_MONITOR_REQ_UPDATE(0, dfMONITOR_DATA_TYPE_CHAT_UPDATEMSG_POOL, messagePool_.Capacity(), t);
+		monitorClient_.SS_MONITOR_REQ_UPDATE(0, dfMONITOR_DATA_TYPE_CHAT_SERVER_RUN, 1, t);
+		monitorClient_.SS_MONITOR_REQ_UPDATE(0, dfMONITOR_DATA_TYPE_CHAT_SERVER_CPU, static_cast<int>(cpuUsage.ProcessTotal()), t);
+		monitorClient_.SS_MONITOR_REQ_UPDATE(0, dfMONITOR_DATA_TYPE_CHAT_SERVER_MEM, static_cast<int>(monitor.PrivateMemoryMB()), t);
+		monitorClient_.SS_MONITOR_REQ_UPDATE(0, dfMONITOR_DATA_TYPE_CHAT_SESSION, sessionCount_.load(), t);
+		monitorClient_.SS_MONITOR_REQ_UPDATE(0, dfMONITOR_DATA_TYPE_CHAT_PLAYER, static_cast<int>(playerMap_.size()), t);
+		monitorClient_.SS_MONITOR_REQ_UPDATE(0, dfMONITOR_DATA_TYPE_CHAT_UPDATE_TPS, tps_update, t);
+		monitorClient_.SS_MONITOR_REQ_UPDATE(0, dfMONITOR_DATA_TYPE_CHAT_PACKET_POOL, packetPool_.Capacity(), t);
+		monitorClient_.SS_MONITOR_REQ_UPDATE(0, dfMONITOR_DATA_TYPE_CHAT_UPDATEMSG_POOL, messagePool_.Capacity(), t);
+	}
 }
 
 void ChatServer::ContentsThread(ChatServer* server)
@@ -138,8 +142,8 @@ void ChatServer::ProcessMessageQueue()
 
 		uint64_t sessionId = message->sessionId_;
 		Packet* packet = message->packet_;
-		ushort protocol = message->protocol_;
-		ushort type = message->type_;
+		unsigned short protocol = message->protocol_;
+		unsigned short type = message->type_;
 
 		tps_update_++;
 
@@ -156,7 +160,7 @@ void ChatServer::ProcessMessageQueue()
 
 void ChatServer::ProcessPacket(uint64_t sessionId, Packet* packet, unsigned short protocol, unsigned short type)
 {
-	bool success;
+	bool success = true;
 
 	switch (protocol)
 	{
@@ -204,5 +208,4 @@ void ChatServer::ProcessPacket(uint64_t sessionId, Packet* packet, unsigned shor
 //	ushort sectorX = pkt->sectorX_;
 //	ushort sectorY = pkt->sectorY_;
 //	Player* player;
-//
 //}

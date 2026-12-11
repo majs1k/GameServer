@@ -13,7 +13,7 @@
 #include <Windows.h>
 
 
-NetServer::Session::Session()
+Session::Session()
 {
 	acceptOverlapped_.type_ = IO_TYPE::ACCEPT;
 	sendOverlapped_.type_ = IO_TYPE::SEND;
@@ -22,18 +22,17 @@ NetServer::Session::Session()
 	//recvPacket_ = packetPool_.Alloc();
 }
 
-NetServer::Session::~Session()
+Session::~Session()
 {
 	//packetPool_.Free(recvPacket_);
 }
 
-void NetServer::Session::Initialize(uint64_t sessionId, std::string& ip, int port)
+void Session::Initialize(uint64_t sessionId, std::string& ip, int port)
 {
 	//socket_ = socket;
 	sessionId_ = sessionId;
 	ip_ = ip;
 	port_ = port;
-	acceptTime_ = GetTickCount64();
 	lastRecvTime_ = 0;
 
 	ioCount_ = 1;
@@ -49,7 +48,7 @@ void NetServer::Session::Initialize(uint64_t sessionId, std::string& ip, int por
 	//recvPacket_ = packet;
 }
 
-void NetServer::Session::Clear()
+void Session::Clear()
 {
 	while (1)
 	{
@@ -75,6 +74,9 @@ void NetServer::Session::Clear()
 		//delete p;
 		packet->Free();
 	}
+
+	group_ = nullptr;
+	targetGroup_ = nullptr;
 }
 
 NetServer::NetServer()
@@ -89,6 +91,14 @@ NetServer::NetServer()
 
 NetServer::~NetServer()
 {
+	for (auto& thread : groupThread_)
+	{
+		if (thread.joinable())
+		{
+			thread.join();
+		}
+	}
+
 	WSACleanup();
 }
 
@@ -104,7 +114,6 @@ bool NetServer::Start(std::string ip, int port, int sessionMax, int concurrentMa
 
 	Packet::InitConfig();
 
-	acceptTimeoutMs = g_Config.GetInt("TIMEOUT") * 1000;
 	recvTimeoutMs = g_Config.GetInt("TIMEOUT") * 1000;
 
 	listenSocket_ = socket(AF_INET, SOCK_STREAM, 0);
@@ -201,8 +210,6 @@ bool NetServer::Start(std::string ip, int port, int sessionMax, int concurrentMa
 		/// 포인터 전달은 emplace_back이 의미 없음
 		sessions_.push_back(new Session());
 	}
-
-	frameThread_ = std::thread(FrameThread, this);
 
 	hAcceptThread_ = std::thread(AcceptThread, this);
 
@@ -313,17 +320,6 @@ void NetServer::CompleteAccept(SOCKET socket)
 	CreateIoCompletionPort((HANDLE)socket, iocp_, (ULONG_PTR)session, 0);
 	sessionCount_++;
 	OnAccept(session->sessionId_);
-
-	Group* group = session->group_;
-
-	if (group)
-	{
-		group->Lock();
-
-		group->OnGroupJoin(sessionId);
-
-		group->Unlock();
-	}
 
 	RecvPost(session);
 }
@@ -486,13 +482,6 @@ void NetServer::WorkerFunc()
 		{
 			SendPost(session);
 			ReleaseSession(session);
-			continue;
-		}
-
-		if (overlapped_ == (LPOVERLAPPED)GROUP_FRAME_WORK)
-		{
-			Group* group = reinterpret_cast<Group*>(session);
-			GroupFrameWork(group);
 			continue;
 		}
 

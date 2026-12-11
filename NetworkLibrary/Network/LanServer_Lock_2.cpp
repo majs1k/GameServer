@@ -53,7 +53,7 @@ bool LanServer_Lock::SendPacket(uint64_t sessionId, Packet* packet)
 	// HACK: 헤더 변경시 수정
 	packet->SetLanHeader();
 
-	if (session->sendQueue_.size() >= SEND_SIZE)
+	if (session->sendQueue_.size() >= LANSERVER_SEND_SIZE)
 	{
 		session->sessionLock_.unlock();
 
@@ -92,7 +92,6 @@ void LanServer_Lock::SchedulerThread(LanServer_Lock* server)
 	{
 		if (cnt % 10 == 0)
 		{
-			server->CheckAcceptTimeout();
 			server->CheckRecvTimeout();
 		}
 
@@ -105,7 +104,7 @@ void LanServer_Lock::SchedulerThread(LanServer_Lock* server)
 	}
 }
 
-void LanServer_Lock::CheckAcceptTimeout()
+void LanServer_Lock::CheckRecvTimeout()
 {
 	std::vector<uint64_t> timeoutSessionIds;
 
@@ -117,12 +116,9 @@ void LanServer_Lock::CheckAcceptTimeout()
 		{
 			Session* session = pair.second;
 
-			if (session->lastRecvTime_ != 0)
-				continue;
+			int64_t timeDiff = GetTickCount64() - session->lastRecvTime_;
 
-			int64_t timeDiff = GetTickCount64() - session->acceptTime_;
-
-			if (timeDiff > acceptTimeoutMs)
+			if (timeDiff > recvTimeoutMs)
 			{
 				count_timeout_++;
 				timeoutSessionIds.push_back(session->sessionId_);
@@ -134,11 +130,6 @@ void LanServer_Lock::CheckAcceptTimeout()
 	{
 		Disconnect(id);
 	}
-}
-
-void LanServer_Lock::CheckRecvTimeout()
-{
-
 }
 
 uint64_t LanServer_Lock::GetSessionId(uint64_t sessionId)

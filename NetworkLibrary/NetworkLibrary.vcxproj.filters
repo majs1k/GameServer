@@ -242,8 +242,5 @@
     <ClCompile Include="Network\LanServer_Lock_3.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="Network\NetServer_Group.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
   </ItemGroup>
 </Project>

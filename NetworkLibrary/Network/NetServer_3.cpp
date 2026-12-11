@@ -67,13 +67,6 @@ void NetServer::RecvPost(Session* session)
 
 void NetServer::CompleteRecv(Session* session, int numOfBytes)
 {
-	if (session->lastRecvTime_ == 0)
-	{
-		int64_t timeDiff =  GetTickCount64() - session->acceptTime_;
-		
-		firstRecvTimeMax_ = max(firstRecvTimeMax_, timeDiff);
-	}
-
 	session->lastRecvTime_ = GetTickCount64();
 
 	session->recvQueue_.MoveRear(numOfBytes);
@@ -142,33 +135,13 @@ void NetServer::CompleteRecv(Session* session, int numOfBytes)
 		/// rpc x group o
 		if (session->group_)
 		{
-			bool success;
-			Group* oldGroup = session->group_;
+			unsigned short type;
+			*packet >> type;
 
-			oldGroup->Lock();
+			GroupMessage* message = groupMessagePool_.Alloc();
+			message->Initialize(packet, GROUP_NETWORK_PACKET, type);
 
-			/// 이 안에서 Disconnect() 실행되어도, 여기서 반환될떄까지 ReleaseSession() 불가
-			oldGroup->OnGroupRecv(session->sessionId_, packet);
-
-			/// 사용자가 같은 그룹으로 Move 방지
-			Group* newGroup = session->group_;
-
-			if (oldGroup != session->group_)
-			{
-				oldGroup->OnGroupLeave(session->sessionId_);
-
-				oldGroup->Unlock();
-
-				newGroup->Lock();
-
-				newGroup->OnGroupJoin(session->sessionId_);
-
-				newGroup->Unlock();
-			}
-			else
-			{
-				oldGroup->Unlock();
-			}
+			session->messageQueue_.Enqueue(message);
 		}
 		/// rpc x group x
 		else
@@ -536,35 +509,30 @@ void NetServer::ReleaseSession(Session* session)
 		//	debuggingMap_.erase(it);
 		//}
 
-		uint64_t sessionId = session->sessionId_;
-		Group* group = session->group_;
-
-		session->Clear();
-		sessionCount_--;
-
 		//LOG("NETWORK", ELOG::SYSTEM_LEVEL, "session release / id=0x%016llx / so=0x%016llx", session->sessionId_, session->socket_);
 
 		/// accept 스레드 사용 시
 		closesocket(session->socket_);
-
-		int index = GetSessionIndex(session->sessionId_);
-		sessionIndexPool_.Push(index);
+		sessionCount_--;
 
 		/// AcceptEx() 사용 시
 		//AcceptPost(session);
 
 		// 컨텐츠에 세션 종료를 알림
-		if (group)
+		if (session->group_)
 		{
-			group->Lock();
+			GroupMessage* message = groupMessagePool_.Alloc();
+			message->Initialize(nullptr, GROUP_RELEASE);
 
-			group->OnGroupRelease(sessionId);
-
-			group->Unlock();
+			session->messageQueue_.Enqueue(message);
 		}
 		else
 		{
-			OnRelease(sessionId);
+			session->Clear();
+			OnRelease(session->sessionId_);
+
+			int index = GetSessionIndex(session->sessionId_);
+			sessionIndexPool_.Push(index);
 		}
 	}
 }

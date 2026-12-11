@@ -43,24 +43,18 @@ void OmokServer::OnAccept(uint64_t sessionId)
 
 void OmokServer::OnRelease(uint64_t sessionId)
 {
-	Player* player = sessionId;
+	Player* player;
 
 	if (player == nullptr)
 		return;
 
 	// 방에 있었다면 나가기
 	if (player->gameRoom_)
+	{
 		player->gameRoom_->LeaveRoom(player);
-
-	int playerId = player->playerId_;
-
-	playerManager_.RemovePlayer(player);
+	}
 
 	// 다른 플레이어들에게 퇴장 알림
-	for (auto& p : playerManager_.GetPlayers())
-	{
-		g_RpcProxy.ResLeaveLobby(p.second->sessionId_, playerId);
-	}
 }
 
 void OmokServer::OnRecv(uint64_t sessionId, Packet* packet)
@@ -69,17 +63,5 @@ void OmokServer::OnRecv(uint64_t sessionId, Packet* packet)
 
 void OmokServer::ContentsThread(OmokServer* server)
 {
-	while (!server->shutdown_)
-	{
-		server->ProcessMQ();
 
-		server->Update();
-
-		TickController::Instance().Update();
-	}
-}
-
-void OmokServer::Update()
-{
-	roomManager_.Update();
 }

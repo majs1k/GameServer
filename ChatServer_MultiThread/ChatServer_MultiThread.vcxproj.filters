@@ -24,9 +24,6 @@
     <ClInclude Include="CommonProtocol.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="LoginGroup.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
     <ClInclude Include="MapGroup.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -47,10 +44,10 @@
     <ClCompile Include="RpcModule.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="LoginGroup.cpp">
+    <ClCompile Include="MapGroup.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="MapGroup.cpp">
+    <ClCompile Include="ChatServer_Rpc.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>

@@ -5,21 +5,17 @@
 
 ChatServer_Multi::ChatServer_Multi()
 {
-	//rpc_.owner_ = this;
-	//rpcDispatcher_.stub_ = this;
-
-	auto group = std::make_unique<LoginGroup>(this);
-
-	/// 소유권 이전 전에 보관
-	loginGroup_ = group.get();
-	RegisterGroup(std::move(group));
+	rpc_.owner_ = this;
+	rpcDispatcher_.stub_ = this;
 
 	for (int i = 0; i < MAP_GROUP_MAX; i++)
 	{
-		auto group = std::make_unique<MapGroup>(this);
+		/// 소유권 이전 전에 보관
+		mapGroups_.push_back(std::make_unique<MapGroup>(this));
 
-		mapGroups_.push_back (group.get());
-		RegisterGroup(std::move(group));
+		Group* group = mapGroups_.back().get();
+
+		RegisterGroup(group);
 	}
 }
 
@@ -34,15 +30,46 @@ bool ChatServer_Multi::OnConnectionRequest(const std::string& ip, int port)
 
 void ChatServer_Multi::OnAccept(uint64_t sessionId)
 {
-	MoveGroup(sessionId, loginGroup_);
 }
 
 void ChatServer_Multi::OnRelease(uint64_t sessionId)
 {
+	tps_update_++;
+	Player* player;
+
+	{
+		std::lock_guard<std::mutex> lock(mapLock_);
+
+		auto it = sessionIdToPlayer_.find(sessionId);
+
+		if (it == sessionIdToPlayer_.end())
+			return;
+
+		player = it->second;
+
+		sessionIdToPlayer_.erase(sessionId);
+		playerMap_.erase({ player->playerId_ });
+	}
+
+	// + 다른 플레이어들에게 퇴장 알림
+
+	playerPool_.Free(player);
 }
 
 void ChatServer_Multi::OnRecv(uint64_t sessionId, Packet* packet)
 {
+	unsigned short type;
+	*packet >> type;
+
+	bool success;
+	tps_update_++;
+
+	success = rpcDispatcher_.DispatchPacket(sessionId, packet, type);
+
+	if (!success)
+	{
+		Disconnect(sessionId);
+	}
 }
 
 void ChatServer_Multi::Monitoring()
@@ -51,16 +78,16 @@ void ChatServer_Multi::Monitoring()
 	int tps_recv = tps_recv_.exchange(0);
 	int tps_send = tps_send_.exchange(0);
 	int tps_update =
-		loginGroup_->tps_update_.exchange(0) +
+		tps_update_.exchange(0) +
 		mapGroups_[0]->tps_update_.exchange(0) +
 		mapGroups_[1]->tps_update_.exchange(0) +
 		mapGroups_[2]->tps_update_.exchange(0) +
 		mapGroups_[3]->tps_update_.exchange(0);
 
-	int tps_CS_CHAT_REQ_LOGIN = loginGroup_->tps_CS_CHAT_REQ_LOGIN_.exchange(0);
+	int tps_CS_CHAT_REQ_LOGIN = tps_CS_CHAT_REQ_LOGIN_.exchange(0);
 
 	int tps_CS_CHAT_REQ_SECTOR_MOVE =
-		loginGroup_->tps_CS_CHAT_REQ_SECTOR_MOVE_.exchange(0) +
+		tps_CS_CHAT_REQ_SECTOR_MOVE_.exchange(0) +
 		mapGroups_[0]->tps_CS_CHAT_REQ_SECTOR_MOVE_.exchange(0) +
 		mapGroups_[1]->tps_CS_CHAT_REQ_SECTOR_MOVE_.exchange(0) +
 		mapGroups_[2]->tps_CS_CHAT_REQ_SECTOR_MOVE_.exchange(0) +
@@ -77,11 +104,11 @@ void ChatServer_Multi::Monitoring()
 	printf("-------------------------\n");
 
 	printf("%14s : %8d\n", "Session", sessionCount_.load());
+	printf("%14s : %8d\n", "Player", static_cast<int>(playerMap_.size()));
 	printf("%14s : %8d\n", "Accept", count_accept_.load());
 	printf("%14s : %8d\n", "Discon", count_disconnect_.load());
-	printf("%14s : %8d\n", "DupLogin", loginGroup_->count_dupLogin_.load());
-	printf("%14s : %8d\n", "AcptTimeout", count_accept_timeout_.load());
-	printf("%14s : %8d\n", "IdleTimeout", count_recv_timeout_.load());
+	printf("%14s : %8d\n", "DupLogin", count_dupLogin_.load());
+	printf("%14s : %8d\n", "Timeout", count_recv_timeout_.load());
 	printf("%14s : %8d / %2d\n\n", "Worker", count_worker_.load(), workerMax_);
 
 	printf("%14s : %8d\n", "Accept TPS", tps_accept);
@@ -93,15 +120,7 @@ void ChatServer_Multi::Monitoring()
 	printf("%14s : %8d\n\n", "Chat", tps_CS_CHAT_REQ_CHAT);
 
 	printf("%14s : %8d\n", "Packet Pool", packetPool_.Capacity());
-	printf("%14s : %8d\n", "Player Pool", playerPool_.Capacity());
-	printf("%14s : %8d\n\n", "Player Temp ", static_cast<int>(tempSessionIdToPlayerMap_.size()));
-
-	printf("%-10s | Player: %8d | Join: %8d | Leave: %8d | Release: %8d\n",
-		"Login",
-		static_cast<int>(loginGroup_->sessionIdToPlayer_.size()),
-		loginGroup_->count_join_.load(),
-		loginGroup_->count_leave_.load(),
-		loginGroup_->count_release_.load());
+	printf("%14s : %8d\n\n", "Player Pool", playerPool_.Capacity());
 
 	printf("%-10s | Player: %8d | Join: %8d | Leave: %8d | Release: %8d\n",
 		"Map_0",
@@ -149,19 +168,19 @@ MapGroup* ChatServer_Multi::SectorToMapGroup(unsigned short x, unsigned short y)
 {
 	if (0 <= x && x < 25 && 0 <= y && y < 25)
 	{
-		return  mapGroups_[0];
+		return  mapGroups_[0].get();
 	}
 	else if (25 <= x && x < 50 && 0 <= y && y < 25)
 	{
-		return mapGroups_[1];
+		return mapGroups_[1].get();
 	}
 	else if (0 <= x && x < 25 && 25 <= y && y < 50)
 	{
-		return mapGroups_[2];
+		return mapGroups_[2].get();
 	}
 	else if (25 <= x && x < 50 && 25 <= y && y < 50)
 	{
-		return mapGroups_[3];
+		return mapGroups_[3].get();
 	}
 	else
 	{

@@ -135,7 +135,6 @@
   <ItemGroup>
     <ClInclude Include="ChatServer_Multi.h" />
     <ClInclude Include="CommonProtocol.h" />
-    <ClInclude Include="LoginGroup.h" />
     <ClInclude Include="MapGroup.h" />
     <ClInclude Include="Player.h" />
     <ClInclude Include="RpcModule.h" />
@@ -146,7 +145,7 @@
   <ItemGroup>
     <ClCompile Include="ChatServer.cpp" />
     <ClCompile Include="ChatServerMain.cpp" />
-    <ClCompile Include="LoginGroup.cpp" />
+    <ClCompile Include="ChatServer_Rpc.cpp" />
     <ClCompile Include="MapGroup.cpp" />
     <ClCompile Include="RpcModule.cpp" />
   </ItemGroup>

@@ -23,7 +23,7 @@ struct Player
 	int lose_;
 	int rating_;
 
-	byte state_;
+	int state_;
 	int money_;
 	GameRoom* gameRoom_;
 

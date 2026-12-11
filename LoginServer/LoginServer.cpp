@@ -10,7 +10,9 @@ LoginServer::LoginServer()
 
 	CreateTable();
 
-	//monitorClient_.Connect("127.0.0.1", 10002);
+	/// 모니터링 필요 없을 시 아래 주석 처리
+	monitorClient_.Connect("127.0.0.1", 10002);
+	isConnectedMonitor_ = true;
 }
 
 LoginServer::~LoginServer()
@@ -61,9 +63,7 @@ void LoginServer::Monitoring()
 
 	printf("%14s : %8d\n", "Accept", count_accept_.load());
 	printf("%14s : %8d\n", "Discon", count_disconnect_.load());
-	printf("%14s : %8d\n", "AcptTimeout", count_accept_timeout_.load());
-	printf("%14s : %8d\n", "IdleTimeout", count_recv_timeout_.load());
-	printf("%14s : %8d\n", "TimeRecvMax", static_cast<int>(firstRecvTimeMax_));
+	printf("%14s : %8d\n", "Timeout", count_recv_timeout_.load());
 	printf("%14s : %8d / %2d\n\n", "Worker", count_worker_.load(), workerMax_);
 
 	printf("%14s : %8d\n", "Accept TPS", tps_accept);
@@ -89,13 +89,17 @@ void LoginServer::Monitoring()
 	printf("%14s : %8.2f KB/s\n", "Network Recv", monitor.NetworkRecvKB());
 	printf("%14s : %8.2f KB/s\n\n", "Network Send", monitor.NetworkSendKB());
 
-	int t = static_cast<int>(time(nullptr));
+	if (isConnectedMonitor_)
+	{
+		int t = static_cast<int>(time(nullptr));
 
-	//monitorClient_.SS_MONITOR_REQ_UPDATE(0, dfMONITOR_DATA_TYPE_LOGIN_SERVER_CPU, static_cast<int>(cpuUsage.ProcessTotal()), t);
-	//monitorClient_.SS_MONITOR_REQ_UPDATE(0, dfMONITOR_DATA_TYPE_LOGIN_SERVER_MEM, static_cast<int>(monitor.PrivateMemoryMB()), t);
-	//monitorClient_.SS_MONITOR_REQ_UPDATE(0, dfMONITOR_DATA_TYPE_LOGIN_SESSION, sessionCount_.load(), t);
-	//monitorClient_.SS_MONITOR_REQ_UPDATE(0, dfMONITOR_DATA_TYPE_LOGIN_AUTH_TPS, tps_update, t);
-	//monitorClient_.SS_MONITOR_REQ_UPDATE(0, dfMONITOR_DATA_TYPE_LOGIN_PACKET_POOL, packetPool_.Capacity(), t);
+		monitorClient_.SS_MONITOR_REQ_UPDATE(0, dfMONITOR_DATA_TYPE_LOGIN_SERVER_RUN, 1, t);
+		monitorClient_.SS_MONITOR_REQ_UPDATE(0, dfMONITOR_DATA_TYPE_LOGIN_SERVER_CPU, static_cast<int>(cpuUsage.ProcessTotal()), t);
+		monitorClient_.SS_MONITOR_REQ_UPDATE(0, dfMONITOR_DATA_TYPE_LOGIN_SERVER_MEM, static_cast<int>(monitor.PrivateMemoryMB()), t);
+		monitorClient_.SS_MONITOR_REQ_UPDATE(0, dfMONITOR_DATA_TYPE_LOGIN_SESSION, sessionCount_.load(), t);
+		monitorClient_.SS_MONITOR_REQ_UPDATE(0, dfMONITOR_DATA_TYPE_LOGIN_AUTH_TPS, tps_update, t);
+		monitorClient_.SS_MONITOR_REQ_UPDATE(0, dfMONITOR_DATA_TYPE_LOGIN_PACKET_POOL, packetPool_.Capacity(), t);
+	}
 }
 
 void LoginServer::CreateTable()

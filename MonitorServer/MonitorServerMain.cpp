@@ -20,7 +20,7 @@ int main()
 	MonitorNetServer server2;
 	server2.Start(g_Config.GetString("IP"), g_Config.GetInt("PORT"), g_Config.GetInt("SESSION_MAX"), g_Config.GetInt("CONCURRENT_MAX"), g_Config.GetInt("WORKER_MAX"));
 
-	server1.SetNetServer(&server2);
+	server1.netServer_ = &server2;
 
 	while (1)
 	{
