@@ -13,9 +13,22 @@ SC_CHAT_RES_CHAT(int64_t playerId, Email& email, Nickname& nickname, Chat& chat)
 
 CS_CHAT_REQ_HEARTBEAT()																						7
 
+
 CS_LOGIN_REQ_LOGIN(int64_t userId, SessionKey& sessionKey)													101
 
 SC_LOGIN_RES_LOGIN(int64_t userId, byte status, Email& email, Nickname& nickname, IpAddress& gameServerIp, ushort gameServerPort, IpAddress& chatServerIp, ushort chatServerPort)	102
+
+
+CS_GAME_REQ_LOGIN(int64_t playerId, SessionKey& sessionKey, int version)									1001
+
+SC_GAME_RES_LOGIN(byte status, int64_t playerId) 															1002
+
+CS_GAME_REQ_ECHO(int64_t playerId, int64_t sendTick)														5000
+
+SC_GAME_RES_ECHO(int64_t playerId, int64_t sendTick)														5001
+
+CS_GAME_REQ_HEARTBEAT()																						5002
+
 
 SS_MONITOR_REQ_LOGIN(int serverNo)																			20001
 		

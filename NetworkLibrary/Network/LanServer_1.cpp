@@ -32,7 +32,7 @@ void LanServer::Session::Initialize(uint64_t sessionId, std::string& ip, int por
 	sessionId_ = sessionId;
 	ip_ = ip;
 	port_ = port;
-	lastRecvTime_ = 0;
+	lastRecvTime_ = GetTickCount64();
 
 	ioCount_ = 1;
 	sendPending_ = false;
@@ -117,7 +117,7 @@ bool LanServer::Start(std::string ip, int port, int sessionMax, int concurrentMa
 	//int nagleFlag = 1;
 	//setsockopt(listenSocket_, IPPROTO_TCP, TCP_NODELAY, reinterpret_cast<const char*>(&nagleFlag), sizeof(nagleFlag));
 
-	/// L4 송신버퍼 사이즈
+	/// L4 송신버퍼 0
 	// send 완료통지가 성공해야(ACK가 와야) 해당 소켓으로 다시 send 가능
 	// 페이지락 비용이 커널 복사 비용보다 클 수 있음?
 	//int sndBufSize = 0;
@@ -126,7 +126,7 @@ bool LanServer::Start(std::string ip, int port, int sessionMax, int concurrentMa
 	iocp_ = CreateIoCompletionPort(INVALID_HANDLE_VALUE, NULL, 0, concurrentMax_);
 
 	/// 리슨소켓을 IOCP에 등록
-	CreateIoCompletionPort((HANDLE)listenSocket_, iocp_, (u_long)0, 0);
+	//CreateIoCompletionPort((HANDLE)listenSocket_, iocp_, (u_long)0, 0);
 
 	for (int i = 0; i < workerMax_; i++)
 	{
@@ -423,19 +423,20 @@ void LanServer::WorkerFunc()
 				}
 
 				// 1236 내가 연결을 끊었을때
-				// 세션 정리때 closesocket을 하므로 지금 구조에선 shutdown 호출시만 발생 가능
-				//if (error == ERROR_CONNECTION_ABORTED)
-				//{
-				//	ReleaseSession(session);
-				//	continue;
-				//}
+				// 세션 정리때 closesocket하는 구조라 발생 불가
+				// CancelIO 사용시 취소 이후 송수신 호출시 발생 가능
+				if (error == ERROR_CONNECTION_ABORTED)
+				{
+					ReleaseSession(session);
+					continue;
+				}
 
 				// 121 tcp 재전송 최대 횟수 초과시
-				//if (error == ERROR_SEM_TIMEOUT)
-				//{
-				//	ReleaseSession(session);
-				//	continue;
-				//}
+				if (error == ERROR_SEM_TIMEOUT)
+				{
+					ReleaseSession(session);
+					continue;
+				}
 
 				LOG("NETWORK", ELOG::ERROR_LEVEL, "recv thread GQCS() error=%d / id=0x%016llx", error, session->sessionId_);
 				__debugbreak();

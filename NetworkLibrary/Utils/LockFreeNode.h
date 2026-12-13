@@ -18,4 +18,4 @@ struct LockFreeNode
 };
 
 template <typename T>
-inline MemoryPoolTls<LockFreeNode<T>> pool_;
+inline MemoryPoolTls<LockFreeNode<T>> g_LockFreeNodePool_;

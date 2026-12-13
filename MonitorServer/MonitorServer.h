@@ -12,6 +12,9 @@
 #include "Utils/Monitor.h"
 #include "Database/MySQL.h"
 
+#include "Utils/TickController.h"
+
+
 int MONITOR_DATA_TYPE_LOGIN_SERVER_RUN = 0;
 int MONITOR_DATA_TYPE_LOGIN_SERVER_CPU = 0;
 int MONITOR_DATA_TYPE_LOGIN_SERVER_MEM = 0;
@@ -44,6 +47,38 @@ int TIME_CHAT_PLAYER = 0;
 int TIME_CHAT_UPDATE_TPS = 0;
 int TIME_CHAT_PACKET_POOL = 0;
 int TIME_CHAT_UPDATEMSG_POOL = 0;
+
+// GameServer 모니터링 데이터
+int MONITOR_DATA_TYPE_GAME_SERVER_RUN = 0;
+int MONITOR_DATA_TYPE_GAME_SERVER_CPU = 0;
+int MONITOR_DATA_TYPE_GAME_SERVER_MEM = 0;
+int MONITOR_DATA_TYPE_GAME_SESSION = 0;
+int MONITOR_DATA_TYPE_GAME_AUTH_PLAYER = 0;
+int MONITOR_DATA_TYPE_GAME_GAME_PLAYER = 0;
+int MONITOR_DATA_TYPE_GAME_ACCEPT_TPS = 0;
+int MONITOR_DATA_TYPE_GAME_PACKET_RECV_TPS = 0;
+int MONITOR_DATA_TYPE_GAME_PACKET_SEND_TPS = 0;
+int MONITOR_DATA_TYPE_GAME_DB_WRITE_TPS = 0;
+int MONITOR_DATA_TYPE_GAME_DB_WRITE_MSG = 0;
+int MONITOR_DATA_TYPE_GAME_AUTH_THREAD_FPS = 0;
+int MONITOR_DATA_TYPE_GAME_GAME_THREAD_FPS = 0;
+int MONITOR_DATA_TYPE_GAME_PACKET_POOL = 0;
+
+// GameServer 시간
+int TIME_GAME_SERVER_RUN = 0;
+int TIME_GAME_SERVER_CPU = 0;
+int TIME_GAME_SERVER_MEM = 0;
+int TIME_GAME_SESSION = 0;
+int TIME_GAME_AUTH_PLAYER = 0;
+int TIME_GAME_GAME_PLAYER = 0;
+int TIME_GAME_ACCEPT_TPS = 0;
+int TIME_GAME_PACKET_RECV_TPS = 0;
+int TIME_GAME_PACKET_SEND_TPS = 0;
+int TIME_GAME_DB_WRITE_TPS = 0;
+int TIME_GAME_DB_WRITE_MSG = 0;
+int TIME_GAME_AUTH_THREAD_FPS = 0;
+int TIME_GAME_GAME_THREAD_FPS = 0;
+int TIME_GAME_PACKET_POOL = 0;
 
 struct MonitorStat
 {
@@ -92,6 +127,22 @@ MonitorStat chatUpdateTpsStat_;
 MonitorStat chatPacketPoolStat_;
 MonitorStat chatUpdateMsgPoolStat_;
 
+// GameServer 통계
+MonitorStat gameServerRunStat_;
+MonitorStat gameServerCpuStat_;
+MonitorStat gameServerMemStat_;
+MonitorStat gameSessionStat_;
+MonitorStat gameAuthPlayerStat_;
+MonitorStat gameGamePlayerStat_;
+MonitorStat gameAcceptTpsStat_;
+MonitorStat gamePacketRecvTpsStat_;
+MonitorStat gamePacketSendTpsStat_;
+MonitorStat gameDbWriteTpsStat_;
+MonitorStat gameDbWriteMsgStat_;
+MonitorStat gameAuthThreadFpsStat_;
+MonitorStat gameGameThreadFpsStat_;
+MonitorStat gamePacketPoolStat_;
+
 class MonitorLanServer;
 
 
@@ -116,7 +167,7 @@ public:
 
 private:
 
-	bool OnConnectionRequest(const std::string& ip, int port) override 
+	bool OnConnectionRequest(const std::string& ip, int port) override
 	{
 		return true;
 	}
@@ -248,12 +299,12 @@ private:
 
 	void OnAccept(uint64_t sessionId) override
 	{
-		printf("server connected: %llu\n", sessionId);
+		printf("server connected\n");
 	}
 
 	void OnRelease(uint64_t sessionId) override
 	{
-		printf("server released: %llu\n", sessionId);
+		printf("server released\n");
 	}
 
 	void OnRecv(uint64_t sessionId, Packet* packet) override
@@ -411,6 +462,10 @@ private:
 			break;
 
 
+			// ============================================
+			// ChatServer
+			// ============================================
+
 		case dfMONITOR_DATA_TYPE_CHAT_SERVER_RUN:
 
 			chatServerRunStat_.Add(dataValue);
@@ -519,6 +574,207 @@ private:
 			for (auto& sessionId : netServer_->monitorToolIds_)
 			{
 				netServer_->rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_CHAT_UPDATEMSG_POOL, MONITOR_DATA_TYPE_CHAT_UPDATEMSG_POOL, TIME_CHAT_UPDATEMSG_POOL);
+			}
+
+			break;
+
+
+			// ============================================
+			// GameServer
+			// ============================================
+
+		case dfMONITOR_DATA_TYPE_GAME_SERVER_RUN:
+
+			gameServerRunStat_.Add(dataValue);
+
+			MONITOR_DATA_TYPE_GAME_SERVER_RUN = dataValue;
+			TIME_GAME_SERVER_RUN = timeStamp;
+
+			for (auto& sessionId : netServer_->monitorToolIds_)
+			{
+				netServer_->rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_GAME_SERVER_RUN, MONITOR_DATA_TYPE_GAME_SERVER_RUN, TIME_GAME_SERVER_RUN);
+			}
+
+			break;
+
+		case dfMONITOR_DATA_TYPE_GAME_SERVER_CPU:
+
+			gameServerCpuStat_.Add(dataValue);
+
+			MONITOR_DATA_TYPE_GAME_SERVER_CPU = dataValue;
+			TIME_GAME_SERVER_CPU = timeStamp;
+
+			for (auto& sessionId : netServer_->monitorToolIds_)
+			{
+				netServer_->rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_GAME_SERVER_CPU, MONITOR_DATA_TYPE_GAME_SERVER_CPU, TIME_GAME_SERVER_CPU);
+			}
+
+			break;
+
+		case dfMONITOR_DATA_TYPE_GAME_SERVER_MEM:
+
+			gameServerMemStat_.Add(dataValue);
+
+			MONITOR_DATA_TYPE_GAME_SERVER_MEM = dataValue;
+			TIME_GAME_SERVER_MEM = timeStamp;
+
+			for (auto& sessionId : netServer_->monitorToolIds_)
+			{
+				netServer_->rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_GAME_SERVER_MEM, MONITOR_DATA_TYPE_GAME_SERVER_MEM, TIME_GAME_SERVER_MEM);
+			}
+
+			break;
+
+		case dfMONITOR_DATA_TYPE_GAME_SESSION:
+
+			gameSessionStat_.Add(dataValue);
+
+			MONITOR_DATA_TYPE_GAME_SESSION = dataValue;
+			TIME_GAME_SESSION = timeStamp;
+
+			for (auto& sessionId : netServer_->monitorToolIds_)
+			{
+				netServer_->rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_GAME_SESSION, MONITOR_DATA_TYPE_GAME_SESSION, TIME_GAME_SESSION);
+			}
+
+			break;
+
+		case dfMONITOR_DATA_TYPE_GAME_AUTH_PLAYER:
+
+			gameAuthPlayerStat_.Add(dataValue);
+
+			MONITOR_DATA_TYPE_GAME_AUTH_PLAYER = dataValue;
+			TIME_GAME_AUTH_PLAYER = timeStamp;
+
+			for (auto& sessionId : netServer_->monitorToolIds_)
+			{
+				netServer_->rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_GAME_AUTH_PLAYER, MONITOR_DATA_TYPE_GAME_AUTH_PLAYER, TIME_GAME_AUTH_PLAYER);
+			}
+
+			break;
+
+		case dfMONITOR_DATA_TYPE_GAME_GAME_PLAYER:
+
+			gameGamePlayerStat_.Add(dataValue);
+
+			MONITOR_DATA_TYPE_GAME_GAME_PLAYER = dataValue;
+			TIME_GAME_GAME_PLAYER = timeStamp;
+
+			for (auto& sessionId : netServer_->monitorToolIds_)
+			{
+				netServer_->rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_GAME_GAME_PLAYER, MONITOR_DATA_TYPE_GAME_GAME_PLAYER, TIME_GAME_GAME_PLAYER);
+			}
+
+			break;
+
+		case dfMONITOR_DATA_TYPE_GAME_ACCEPT_TPS:
+
+			gameAcceptTpsStat_.Add(dataValue);
+
+			MONITOR_DATA_TYPE_GAME_ACCEPT_TPS = dataValue;
+			TIME_GAME_ACCEPT_TPS = timeStamp;
+
+			for (auto& sessionId : netServer_->monitorToolIds_)
+			{
+				netServer_->rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_GAME_ACCEPT_TPS, MONITOR_DATA_TYPE_GAME_ACCEPT_TPS, TIME_GAME_ACCEPT_TPS);
+			}
+
+			break;
+
+		case dfMONITOR_DATA_TYPE_GAME_PACKET_RECV_TPS:
+
+			gamePacketRecvTpsStat_.Add(dataValue);
+
+			MONITOR_DATA_TYPE_GAME_PACKET_RECV_TPS = dataValue;
+			TIME_GAME_PACKET_RECV_TPS = timeStamp;
+
+			for (auto& sessionId : netServer_->monitorToolIds_)
+			{
+				netServer_->rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_GAME_PACKET_RECV_TPS, MONITOR_DATA_TYPE_GAME_PACKET_RECV_TPS, TIME_GAME_PACKET_RECV_TPS);
+			}
+
+			break;
+
+		case dfMONITOR_DATA_TYPE_GAME_PACKET_SEND_TPS:
+
+			gamePacketSendTpsStat_.Add(dataValue);
+
+			MONITOR_DATA_TYPE_GAME_PACKET_SEND_TPS = dataValue;
+			TIME_GAME_PACKET_SEND_TPS = timeStamp;
+
+			for (auto& sessionId : netServer_->monitorToolIds_)
+			{
+				netServer_->rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_GAME_PACKET_SEND_TPS, MONITOR_DATA_TYPE_GAME_PACKET_SEND_TPS, TIME_GAME_PACKET_SEND_TPS);
+			}
+
+			break;
+
+		case dfMONITOR_DATA_TYPE_GAME_DB_WRITE_TPS:
+
+			gameDbWriteTpsStat_.Add(dataValue);
+
+			MONITOR_DATA_TYPE_GAME_DB_WRITE_TPS = dataValue;
+			TIME_GAME_DB_WRITE_TPS = timeStamp;
+
+			for (auto& sessionId : netServer_->monitorToolIds_)
+			{
+				netServer_->rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_GAME_DB_WRITE_TPS, MONITOR_DATA_TYPE_GAME_DB_WRITE_TPS, TIME_GAME_DB_WRITE_TPS);
+			}
+
+			break;
+
+		case dfMONITOR_DATA_TYPE_GAME_DB_WRITE_MSG:
+
+			gameDbWriteMsgStat_.Add(dataValue);
+
+			MONITOR_DATA_TYPE_GAME_DB_WRITE_MSG = dataValue;
+			TIME_GAME_DB_WRITE_MSG = timeStamp;
+
+			for (auto& sessionId : netServer_->monitorToolIds_)
+			{
+				netServer_->rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_GAME_DB_WRITE_MSG, MONITOR_DATA_TYPE_GAME_DB_WRITE_MSG, TIME_GAME_DB_WRITE_MSG);
+			}
+
+			break;
+
+		case dfMONITOR_DATA_TYPE_GAME_AUTH_THREAD_FPS:
+
+			gameAuthThreadFpsStat_.Add(dataValue);
+
+			MONITOR_DATA_TYPE_GAME_AUTH_THREAD_FPS = dataValue;
+			TIME_GAME_AUTH_THREAD_FPS = timeStamp;
+
+			for (auto& sessionId : netServer_->monitorToolIds_)
+			{
+				netServer_->rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_GAME_AUTH_THREAD_FPS, MONITOR_DATA_TYPE_GAME_AUTH_THREAD_FPS, TIME_GAME_AUTH_THREAD_FPS);
+			}
+
+			break;
+
+		case dfMONITOR_DATA_TYPE_GAME_GAME_THREAD_FPS:
+
+			gameGameThreadFpsStat_.Add(dataValue);
+
+			MONITOR_DATA_TYPE_GAME_GAME_THREAD_FPS = dataValue;
+			TIME_GAME_GAME_THREAD_FPS = timeStamp;
+
+			for (auto& sessionId : netServer_->monitorToolIds_)
+			{
+				netServer_->rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_GAME_GAME_THREAD_FPS, MONITOR_DATA_TYPE_GAME_GAME_THREAD_FPS, TIME_GAME_GAME_THREAD_FPS);
+			}
+
+			break;
+
+		case dfMONITOR_DATA_TYPE_GAME_PACKET_POOL:
+
+			gamePacketPoolStat_.Add(dataValue);
+
+			MONITOR_DATA_TYPE_GAME_PACKET_POOL = dataValue;
+			TIME_GAME_PACKET_POOL = timeStamp;
+
+			for (auto& sessionId : netServer_->monitorToolIds_)
+			{
+				netServer_->rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_GAME_PACKET_POOL, MONITOR_DATA_TYPE_GAME_PACKET_POOL, TIME_GAME_PACKET_POOL);
 			}
 
 			break;
@@ -652,6 +908,60 @@ private:
 							double avr = static_cast<double>(stat->sum) / stat->count;
 
 							query += "(NOW(), 2, "
+								+ std::to_string(type) + ", "
+								+ std::to_string(avr) + ", "
+								+ std::to_string(stat->min) + ", "
+								+ std::to_string(stat->max) + ")";
+
+							first = false;
+
+							stat->Reset();
+						}
+
+						if (!first)
+							mysql_.Execute(query.c_str());
+					}
+
+					// ============================================
+					// GameServer (serverno = 3)
+					// ============================================
+
+					{
+						std::string query =
+							"INSERT INTO monitorlog "
+							"(logtime, serverno, type, avr, min, max) VALUES ";
+
+						bool first = true;
+
+						std::pair<int, MonitorStat*> stats[] =
+						{
+							{ dfMONITOR_DATA_TYPE_GAME_SERVER_RUN, &gameServerRunStat_ },
+							{ dfMONITOR_DATA_TYPE_GAME_SERVER_CPU, &gameServerCpuStat_ },
+							{ dfMONITOR_DATA_TYPE_GAME_SERVER_MEM, &gameServerMemStat_ },
+							{ dfMONITOR_DATA_TYPE_GAME_SESSION, &gameSessionStat_ },
+							{ dfMONITOR_DATA_TYPE_GAME_AUTH_PLAYER, &gameAuthPlayerStat_ },
+							{ dfMONITOR_DATA_TYPE_GAME_GAME_PLAYER, &gameGamePlayerStat_ },
+							{ dfMONITOR_DATA_TYPE_GAME_ACCEPT_TPS, &gameAcceptTpsStat_ },
+							{ dfMONITOR_DATA_TYPE_GAME_PACKET_RECV_TPS, &gamePacketRecvTpsStat_ },
+							{ dfMONITOR_DATA_TYPE_GAME_PACKET_SEND_TPS, &gamePacketSendTpsStat_ },
+							{ dfMONITOR_DATA_TYPE_GAME_DB_WRITE_TPS, &gameDbWriteTpsStat_ },
+							{ dfMONITOR_DATA_TYPE_GAME_DB_WRITE_MSG, &gameDbWriteMsgStat_ },
+							{ dfMONITOR_DATA_TYPE_GAME_AUTH_THREAD_FPS, &gameAuthThreadFpsStat_ },
+							{ dfMONITOR_DATA_TYPE_GAME_GAME_THREAD_FPS, &gameGameThreadFpsStat_ },
+							{ dfMONITOR_DATA_TYPE_GAME_PACKET_POOL, &gamePacketPoolStat_ }
+						};
+
+						for (auto& [type, stat] : stats)
+						{
+							if (stat->count == 0)
+								continue;
+
+							if (!first)
+								query += ", ";
+
+							double avr = static_cast<double>(stat->sum) / stat->count;
+
+							query += "(NOW(), 3, "
 								+ std::to_string(type) + ", "
 								+ std::to_string(avr) + ", "
 								+ std::to_string(stat->min) + ", "

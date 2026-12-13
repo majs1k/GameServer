@@ -59,7 +59,7 @@ public:
 			Node* topPtr = GetPtr(cur);
 			uint64_t next = topPtr->next_;
 
-			pool_<T>.Free(topPtr);
+			g_LockFreeNodePool_<T>.Free(topPtr);
 			cur = next;
 		}
 	}
@@ -67,7 +67,7 @@ public:
 	void Push(T value)
 	{
 		//Node* node = new Node();
-		Node* node = pool_<T>.Alloc();
+		Node* node = g_LockFreeNodePool_<T>.Alloc();
 		node->Initialize(value);
 
 		uint64_t top;
@@ -123,7 +123,7 @@ public:
 		value = topPtr->data_;
 
 		//delete topPtr;
-		pool_<T>.Free(topPtr);
+		g_LockFreeNodePool_<T>.Free(topPtr);
 
 		InterlockedDecrement(&size_);
 		return true;

@@ -135,6 +135,8 @@
     <ClInclude Include="RpcModule.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="AuthGroup.cpp" />
+    <ClCompile Include="GameGroup.cpp" />
     <ClCompile Include="GroupServer.cpp" />
     <ClCompile Include="GroupServerMain.cpp" />
     <ClCompile Include="RpcModule.cpp" />

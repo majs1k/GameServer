@@ -1,4 +1,4 @@
-#include "LanServer_Lock.h"
+#include "NetServer_Lock.h"
 #include "../Utils/Packet.h"
 #include "../Utils/Logger.h"
 #include "../Utils/Profiler.h"
@@ -6,7 +6,7 @@
 #include <Windows.h>
 
 
-bool LanServer_Lock::Disconnect(uint64_t sessionId)
+bool NetServer_Lock::Disconnect(uint64_t sessionId)
 {
 	Session* session;
 
@@ -30,7 +30,7 @@ bool LanServer_Lock::Disconnect(uint64_t sessionId)
 	return true;
 }
 
-bool LanServer_Lock::SendPacket(uint64_t sessionId, Packet* packet)
+bool NetServer_Lock::SendPacket(uint64_t sessionId, Packet* packet)
 {
 	if (packet == nullptr)
 		__debugbreak();
@@ -50,10 +50,14 @@ bool LanServer_Lock::SendPacket(uint64_t sessionId, Packet* packet)
 		session->sessionLock_.lock();
 	}
 
-	// HACK: 헤더 변경시 수정
-	packet->SetLanHeader();
+	if (!packet->IsEncoding())
+	{
+		// HACK: 헤더 변경시 수정
+		packet->SetNetHeader();
+		packet->Encoding();
+	}
 
-	if (session->sendQueue_.size() >= LANSERVER_SEND_SIZE)
+	if (session->sendQueue_.size() >= NETSERVER_SEND_SIZE)
 	{
 		session->sessionLock_.unlock();
 
@@ -82,7 +86,7 @@ bool LanServer_Lock::SendPacket(uint64_t sessionId, Packet* packet)
 	return true;
 }
 
-void LanServer_Lock::SchedulerThread(LanServer_Lock* server)
+void NetServer_Lock::SchedulerThread(NetServer_Lock* server)
 {
 	TickController tickController(1);
 
@@ -104,7 +108,7 @@ void LanServer_Lock::SchedulerThread(LanServer_Lock* server)
 	}
 }
 
-void LanServer_Lock::CheckRecvTimeout()
+void NetServer_Lock::CheckRecvTimeout()
 {
 	std::vector<uint64_t> timeoutSessionIds;
 
@@ -132,12 +136,12 @@ void LanServer_Lock::CheckRecvTimeout()
 	}
 }
 
-uint64_t LanServer_Lock::GetSessionId(uint64_t sessionId)
+uint64_t NetServer_Lock::GetSessionId(uint64_t sessionId)
 {
 	return sessionId & SESSION_ID_MASK;
 }
 
-int LanServer_Lock::GetSessionIndex(uint64_t sessionId)
+int NetServer_Lock::GetSessionIndex(uint64_t sessionId)
 {
 	return static_cast<int>((sessionId & SESSION_INDEX_MASK) >> SESSION_INDEX_SHIFT);
 }

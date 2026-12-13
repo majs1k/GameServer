@@ -1,11 +1,11 @@
-#include "LanServer_Lock.h"
+#include "NetServer_Lock.h"
 #include "../Utils/Packet.h"
 #include "../Utils/Logger.h"
 #include "../Utils/Profiler.h"
 #include <Windows.h>
 
 
-void LanServer_Lock::RecvPost(Session* session)
+void NetServer_Lock::RecvPost(Session* session)
 {
 	ZeroMemory(&session->recvOverlapped_.overlapped_, sizeof(WSAOVERLAPPED));
 
@@ -55,7 +55,7 @@ void LanServer_Lock::RecvPost(Session* session)
 	}
 }
 
-void LanServer_Lock::CompleteRecv(Session* session, int numOfBytes)
+void NetServer_Lock::CompleteRecv(Session* session, int numOfBytes)
 {
 	session->lastRecvTime_ = GetTickCount64();
 
@@ -72,12 +72,20 @@ void LanServer_Lock::CompleteRecv(Session* session, int numOfBytes)
 	{
 		int useSize = session->recvQueue_.UseSize();
 
-		LAN_HEADER header;
+		NET_HEADER header;
 
 		if (useSize < sizeof(header))
 			break;
 
 		session->recvQueue_.Peek((char*)&header, sizeof(header));
+
+		/// 헤더 코드 확인
+		if (header.code_ != PACKET_CODE)
+		{
+			//LOG("NETWORK", ELOG::ERROR_LEVEL, "recv code error / id=0x%016llx", session->sessionId_);
+			ReleaseSession(session);
+			return;
+		}
 
 		int bodySize = header.size_;
 
@@ -100,6 +108,17 @@ void LanServer_Lock::CompleteRecv(Session* session, int numOfBytes)
 
 		// 메세지 사이즈만큼 무브
 		packet->MoveWritePos(bodySize);
+
+		/// 디코딩
+		packet->Decoding();
+
+		if (!packet->IsValidChecksum())
+		{
+			//LOG("NETWORK", ELOG::ERROR_LEVEL, "recv checksum error / id=0x%016llx", session->sessionId_);
+			ReleaseSession(session);
+			packet->Free();
+			return;
+		}
 
 		tps_recv_++;
 
@@ -129,7 +148,7 @@ void LanServer_Lock::CompleteRecv(Session* session, int numOfBytes)
 
 #define MAX_WSABUF 100
 
-void LanServer_Lock::SendPost(Session* session)
+void NetServer_Lock::SendPost(Session* session)
 {
 	if (InterlockedExchange(&session->sendPending_, 1) == 1)
 		return;
@@ -191,7 +210,7 @@ void LanServer_Lock::SendPost(Session* session)
 	}
 }
 
-void LanServer_Lock::CompleteSend(Session* session, int numOfBytes)
+void NetServer_Lock::CompleteSend(Session* session, int numOfBytes)
 {
 	while (1)
 	{
@@ -215,7 +234,7 @@ void LanServer_Lock::CompleteSend(Session* session, int numOfBytes)
 	ReleaseSession(session);
 }
 
-void LanServer_Lock::ReleaseSession(Session* session)
+void NetServer_Lock::ReleaseSession(Session* session)
 {
 	if (InterlockedDecrement(&session->ioCount_) == 0)
 	{

@@ -58,9 +58,8 @@ struct LAN_HEADER
 #pragma pack(pop)
 
 // HACK: 헤더 변경시 수정
-#define PACKET_CAPACITY				1000
-#define HEADER_CAPACITY				5
-#define PACKET_MAX_SIZE				500
+#define PACKET_MAX_SIZE						200
+#define PACKET_HEADER_CAPACITY				5
 
 class Packet;
 
@@ -91,8 +90,8 @@ public:
 
 	void Initialize(int headerSize = 0)
 	{
-		writePos_ = HEADER_CAPACITY;
-		readPos_ = HEADER_CAPACITY;
+		writePos_ = PACKET_HEADER_CAPACITY;
+		readPos_ = PACKET_HEADER_CAPACITY;
 		headerSize_ = headerSize;
 		isError_ = false;
 		isEncoding_ = false;
@@ -101,8 +100,8 @@ public:
 
 	void Clear(int headerSize)
 	{
-		writePos_ = HEADER_CAPACITY - headerSize;
-		readPos_ = HEADER_CAPACITY - headerSize;
+		writePos_ = PACKET_HEADER_CAPACITY - headerSize;
+		readPos_ = PACKET_HEADER_CAPACITY - headerSize;
 		headerSize_ = headerSize;
 		isError_ = false;
 		isEncoding_ = false;
@@ -124,12 +123,12 @@ public:
 
 	char* GetHeaderPtr() const
 	{
-		return buffer_ + HEADER_CAPACITY - headerSize_;
+		return buffer_ + PACKET_HEADER_CAPACITY - headerSize_;
 	}
 
 	char* GetBodyPtr() const
 	{
-		return buffer_ + HEADER_CAPACITY;
+		return buffer_ + PACKET_HEADER_CAPACITY;
 	}
 
 	//char* GetBufferPtr() const
@@ -508,7 +507,7 @@ public:
 private:
 
 	char* buffer_ = nullptr;
-	int	capacity_ = PACKET_CAPACITY;
+	int	capacity_ = PACKET_MAX_SIZE;
 	int writePos_ = 0;
 	int readPos_ = 0;
 	int headerSize_ = 0;

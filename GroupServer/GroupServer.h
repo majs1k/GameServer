@@ -6,7 +6,6 @@
 #include <unordered_map>
 
 #include "Network/NetServer.h"
-#include "Utils/Packet.h"
 
 #include "CommonProtocol.h"
 #include "RpcModule.h"
@@ -22,6 +21,9 @@
 
 class GroupServer : public NetServer, public RpcStub
 {
+	friend class AuthGroup;
+	friend class GameGroup;
+
 public:
 
 	GroupServer();
@@ -48,11 +50,18 @@ private:
 	bool isConnectedMonitor_ = false;
 
 	// ===================================================================================== //
-	// RPC
+	// Player
 	// ===================================================================================== //
 private:
 
-	//bool CS_CHAT_REQ_LOGIN(uint64_t sessionId, int64_t playerId, Email& email, Nickname& nickname, SessionKey& sessionKey) override;
+	//MemoryPool<Player> playerPool_;
+	std::unordered_map<uint64_t, int64_t> sessionIdToPlayerId_;
+	std::mutex hashmapLock_;
+
+	// ===================================================================================== //
+	// RPC
+	// ===================================================================================== //
+private:
 
 	RpcProxy rpc_;
 
@@ -65,5 +74,9 @@ private:
 private:
 
 	AuthGroup* authGroup_;
-	GameGroup* gameGroup_;
+
+	constexpr static int GROUP_MAX = 1;
+
+	//GameGroup* gameGroup_;
+	std::vector<GameGroup*> gameGroups_;
 };

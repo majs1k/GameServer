@@ -1,4 +1,3 @@
-/// TODO: LanClient¿¡ Ãß°¡
 void LanServer::SendPost(Session* session)
 {
 	if (InterlockedExchange(&session->sendPending_, 1) == 1)

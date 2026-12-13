@@ -3,7 +3,6 @@
 #pragma comment(lib, "hiredis.lib")
 
 #include "Network/NetServer.h"
-#include "Utils/Packet.h"
 #include "Database/MySQL.h"
 #include "Database/Redis.h"
 

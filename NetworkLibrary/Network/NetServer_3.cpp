@@ -24,16 +24,7 @@ void NetServer::RecvPost(Session* session)
 		bufferCount = 2;
 	}
 
-	int c = InterlockedIncrement(&session->ioCount_);
-
 	int retval = WSARecv(session->socket_, wsaBuf, bufferCount, nullptr, &flags, (WSAOVERLAPPED*)&session->recvOverlapped_, NULL);
-
-	if (InterlockedCompareExchange(&session->disconnectFlag_, 0, 0) == 1)
-	{
-		CancelIoEx(reinterpret_cast<HANDLE>(session->socket_), nullptr);
-	}
-
-	ReleaseSession(session);
 
 	if (retval == SOCKET_ERROR)
 	{
@@ -58,11 +49,18 @@ void NetServer::RecvPost(Session* session)
 			return;
 		}
 
+		// 1168 ERROR_NOT_FOUND
+		// 잘 모르겠으나 CancelIO 적용후, dummy attack시 발생
+		if (error == ERROR_NOT_FOUND)
+		{
+			ReleaseSession(session);
+			return;
+		}
+
 		LOG("NETWORK", ELOG::ERROR_LEVEL, "WSARecv() error=%d / id=0x%016llx", error, session->sessionId_);
 		__debugbreak();
 		ReleaseSession(session);
 	}
-
 }
 
 void NetServer::CompleteRecv(Session* session, int numOfBytes)
@@ -110,7 +108,9 @@ void NetServer::CompleteRecv(Session* session, int numOfBytes)
 			break;
 
 		//Packet* packet = new Packet();
+
 		Packet* packet = packetPool_.Alloc();
+
 		packet->Initialize(sizeof(header));
 
 		// 헤더 + 바디 전부 디큐
@@ -147,6 +147,8 @@ void NetServer::CompleteRecv(Session* session, int numOfBytes)
 		else
 		{
 			OnRecv(session->sessionId_, packet);
+
+			packet->Free();
 		}
 
 		/// rpc o
@@ -163,12 +165,19 @@ void NetServer::CompleteRecv(Session* session, int numOfBytes)
 		//	Disconnect(session->sessionId_);
 		//}
 
-		packet->Free();
+		//packet->Free();
 	}
 
 	int c = InterlockedIncrement(&session->ioCount_);
 
 	RecvPost(session);
+
+	/// 추가
+	if (InterlockedCompareExchange(&session->disconnectFlag_, 0, 0) == 1)
+	{
+		CancelIoEx(reinterpret_cast<HANDLE>(session->socket_), nullptr);
+	}
+
 	ReleaseSession(session);
 }
 
@@ -408,6 +417,8 @@ void NetServer::SendPost(Session* session)
 	//int count = min(session->sendQueue_.UseSize(), MAX_WSABUF);
 	int count = min(session->sendQueue_.Size(), MAX_WSABUF);
 
+	//LOG("NETWORK", ELOG::SYSTEM_LEVEL, "SendPost() id=0x%016llx / size = %d", session->sessionId_, session->sendQueue_.Size());
+
 	if (count <= 0)
 	{
 		InterlockedExchange(&session->sendPending_, 0);
@@ -427,6 +438,8 @@ void NetServer::SendPost(Session* session)
 
 		session->sendPostQueue_.push(packet);
 	}
+
+	//LOG("NETWORK", ELOG::ERROR_LEVEL, "WSASend() id=0x%016llx / count=%d", session->sessionId_, session->ioCount_);
 
 	int c = InterlockedIncrement(&session->ioCount_);
 
@@ -464,6 +477,10 @@ void NetServer::SendPost(Session* session)
 
 void NetServer::CompleteSend(Session* session, int numOfBytes)
 {
+	int s = session->sendPostQueue_.size();
+
+	//LOG("NETWORK", ELOG::SYSTEM_LEVEL, "CompleteSend() id=0x%016llx / size = %d", session->sessionId_, s);
+
 	while (1)
 	{
 		if (session->sendPostQueue_.empty())
@@ -509,7 +526,7 @@ void NetServer::ReleaseSession(Session* session)
 		//	debuggingMap_.erase(it);
 		//}
 
-		//LOG("NETWORK", ELOG::SYSTEM_LEVEL, "session release / id=0x%016llx / so=0x%016llx", session->sessionId_, session->socket_);
+		//LOG("NETWORK", ELOG::SYSTEM_LEVEL, "session release / id=0x%016llx", session->sessionId_);
 
 		/// accept 스레드 사용 시
 		closesocket(session->socket_);

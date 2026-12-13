@@ -10,81 +10,25 @@
 //
 // -------------------------------------------------------------------
 #pragma once
-#pragma comment(lib, "winmm.lib")
-#include <iostream>
-#include <Windows.h>
 
 
 class TickController
 {
 public:
 
-	TickController(int targetFps)
-	{
-		// 시간 해상도 높여야 정확한 Sleep 가능
-		timeBeginPeriod(1);
+	TickController(int targetFps);
 
-		targetFps_ = targetFps;
-
-		DWORD time = timeGetTime();
-		frameStartTime_ = time;
-		curTime_ = time;
-		deltaTime_ = 0;
-
-		fpsStartTime_ = time;
-		curFps_ = 0;
-		frameCount_ = 0;
-	}
-
-	DWORD CurTime() const
-	{
-		return curTime_;
-	}
-
-	int DeltaTimeMS() const
-	{
-		return deltaTime_;
-	}
-
-	int Fps() const
-	{
-		return curFps_;
-	}
-
-	void Update()
-	{
-		DWORD oldTime = curTime_;
-		curTime_ = timeGetTime();
-		deltaTime_ = curTime_ - oldTime;
-
-		int frameRunTime = curTime_ - frameStartTime_;
-
-		// 시간차는 int형으로 선언
-		int frameSpareTime = CLOCKS_PER_SEC / targetFps_ - frameRunTime;
-
-		if (frameSpareTime > 0)
-		{
-			Sleep(frameSpareTime);
-		}
-
-		frameStartTime_ += CLOCKS_PER_SEC / targetFps_;
-		frameCount_++;
-
-		if (CLOCKS_PER_SEC <= curTime_ - fpsStartTime_)
-		{
-			fpsStartTime_ += CLOCKS_PER_SEC;
-			curFps_ = frameCount_;
-			frameCount_ = 0;
-		}
-	}
+	int DeltaTimeMS() const;
+	int Fps() const;
+	void Update();
 
 private:
 
 	int targetFps_;
 
-	DWORD frameStartTime_;
-	DWORD curTime_;
-	DWORD fpsStartTime_;
+	unsigned long frameStartTime_;
+	unsigned long curTime_;
+	unsigned long fpsStartTime_;
 	int deltaTime_;
 
 	int curFps_;

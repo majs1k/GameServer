@@ -6,28 +6,31 @@
 
 bool ChatServer::CS_CHAT_REQ_LOGIN(uint64_t sessionId, int64_t playerId, Email& email, Nickname& nickname, SessionKey& sessionKey)
 {
-	//{
-	//	std::lock_guard<std::mutex> lock(dbReadLock_);
+	//std::lock_guard<std::recursive_mutex> lock(dbReadLock_);
 
-	//	std::string token;
+	std::string token;
 
-	//	bool ret = redis_.Get("token:" + std::to_string(playerId), token);
+	bool ret = redis_.Get("token:" + std::to_string(playerId), token);
 
-	//	if (ret == false)
-	//	{
-	//		__debugbreak();
-	//	}
+	if (ret == false)
+	{
+		__debugbreak();
+	}
 
-	//	/// token에 널문자가 없기 때문에 문자열이 아닌 메모리 자체를 비교해야함
-	//	if (memcmp(sessionKey.sessionKey_, token.c_str(), sizeof(SessionKey)) != 0)
-	//	{
-	//		__debugbreak();
+	/// token에 널문자가 없기 때문에 문자열이 아닌 메모리 자체를 비교해야함
+	if (memcmp(sessionKey.sessionKey_, token.c_str(), sizeof(SessionKey)) != 0)
+	{
+		__debugbreak();
 
-	//		Disconnect(sessionId);
-	//	}
+		Disconnect(sessionId);
+	}
 
-	//	redis_.Del("token:" + std::to_string(playerId));
-	//}
+	redis_.Del("token:" + std::to_string(playerId));
+
+
+	/// HACK: 로그인 연동 버전
+	std::lock_guard<std::recursive_mutex> lock(contentsLock_);
+
 
 	auto it = sessionIdToPlayer_.find(sessionId);
 
@@ -72,6 +75,10 @@ bool ChatServer::CS_CHAT_REQ_LOGIN(uint64_t sessionId, int64_t playerId, Email& 
 
 bool ChatServer::CS_CHAT_REQ_SECTOR_MOVE(uint64_t sessionId, int64_t playerId, ushort sectorX, ushort sectorY)
 {
+	/// HACK: 로그인 연동 버전
+	std::lock_guard<std::recursive_mutex> lock(contentsLock_);
+
+
 	auto it = sessionIdToPlayer_.find(sessionId);
 
 	if (it == sessionIdToPlayer_.end())
@@ -118,6 +125,10 @@ bool ChatServer::CS_CHAT_REQ_SECTOR_MOVE(uint64_t sessionId, int64_t playerId, u
 
 bool ChatServer::CS_CHAT_REQ_CHAT(uint64_t sessionId, int64_t playerId, Chat& chat)
 {
+	/// HACK: 로그인 연동 버전
+	std::lock_guard<std::recursive_mutex> lock(contentsLock_);
+
+
 	auto it = sessionIdToPlayer_.find(sessionId);
 
 	if (it == sessionIdToPlayer_.end())

@@ -5,14 +5,14 @@
 #include <WS2tcpip.h>
 #include <mstcpip.h>
 #include <process.h>
-#include "LanServer_Lock.h"
+#include "NetServer_Lock.h"
 #include "../Utils/Packet.h"
 #include "../Utils/Logger.h"
 #include "../Utils/Profiler.h"
 #include <Windows.h>
 
 
-LanServer_Lock::Session::Session()
+NetServer_Lock::Session::Session()
 {
 	acceptOverlapped_.type_ = IO_TYPE::ACCEPT;
 	sendOverlapped_.type_ = IO_TYPE::SEND;
@@ -21,18 +21,18 @@ LanServer_Lock::Session::Session()
 	//recvPacket_ = packetPool_.Alloc();
 }
 
-LanServer_Lock::Session::~Session()
+NetServer_Lock::Session::~Session()
 {
 	//packetPool_.Free(recvPacket_);
 }
 
-void LanServer_Lock::Session::Initialize(uint64_t sessionId, std::string& ip, int port)
+void NetServer_Lock::Session::Initialize(uint64_t sessionId, std::string& ip, int port)
 {
 	//socket_ = socket;
 	sessionId_ = sessionId;
 	ip_ = ip;
 	port_ = port;
-	lastRecvTime_ = 0;
+	lastRecvTime_ = GetTickCount64();
 
 	ioCount_ = 1;
 	sendPending_ = false;
@@ -40,11 +40,11 @@ void LanServer_Lock::Session::Initialize(uint64_t sessionId, std::string& ip, in
 	recvQueue_.Clear();
 
 	//Packet* packet = packetPool_.Alloc();
-	//packet->Clear(sizeof(LAN_HEADER));
+	//packet->Clear(sizeof(NET_HEADER));
 	//recvPacket_ = packet;
 }
 
-void LanServer_Lock::Session::Clear()
+void NetServer_Lock::Session::Clear()
 {
 	while (1)
 	{
@@ -71,7 +71,7 @@ void LanServer_Lock::Session::Clear()
 	}
 }
 
-LanServer_Lock::LanServer_Lock()
+NetServer_Lock::NetServer_Lock()
 {
 	WSADATA wsa;
 
@@ -81,12 +81,12 @@ LanServer_Lock::LanServer_Lock()
 	}
 }
 
-LanServer_Lock::~LanServer_Lock()
+NetServer_Lock::~NetServer_Lock()
 {
 	WSACleanup();
 }
 
-bool LanServer_Lock::Start(std::string ip, int port, int sessionMax, int concurrentMax, int workerMax)
+bool NetServer_Lock::Start(std::string ip, int port, int sessionMax, int concurrentMax, int workerMax)
 {
 	serverIp_ = ip;
 	serverPort_ = port;
@@ -115,7 +115,7 @@ bool LanServer_Lock::Start(std::string ip, int port, int sessionMax, int concurr
 	//int nagleFlag = 1;
 	//setsockopt(listenSocket_, IPPROTO_TCP, TCP_NODELAY, reinterpret_cast<const char*>(&nagleFlag), sizeof(nagleFlag));
 
-	/// L4 송신버퍼 사이즈
+	/// L4 송신버퍼 0
 	// send 완료통지가 성공해야(ACK가 와야) 해당 소켓으로 다시 send 가능
 	// 페이지락 비용이 커널 복사 비용보다 클 수 있음?
 	//int sndBufSize = 0;
@@ -124,7 +124,7 @@ bool LanServer_Lock::Start(std::string ip, int port, int sessionMax, int concurr
 	iocp_ = CreateIoCompletionPort(INVALID_HANDLE_VALUE, NULL, 0, concurrentMax_);
 
 	/// 리슨소켓을 IOCP에 등록
-	CreateIoCompletionPort((HANDLE)listenSocket_, iocp_, (u_long)0, 0);
+	//CreateIoCompletionPort((HANDLE)listenSocket_, iocp_, (u_long)0, 0);
 
 	for (int i = 0; i < workerMax_; i++)
 	{
@@ -201,7 +201,7 @@ bool LanServer_Lock::Start(std::string ip, int port, int sessionMax, int concurr
 	return true;
 }
 
-void LanServer_Lock::Stop()
+void NetServer_Lock::Stop()
 {
 	// accept thread 종료
 	closesocket(listenSocket_);
@@ -234,12 +234,12 @@ void LanServer_Lock::Stop()
 	LOG("NETWORK", ELOG::SYSTEM_LEVEL, "server stop");
 }
 
-void LanServer_Lock::AcceptThread(LanServer_Lock* server)
+void NetServer_Lock::AcceptThread(NetServer_Lock* server)
 {
 	server->AcceptFunc();
 }
 
-void LanServer_Lock::AcceptFunc()
+void NetServer_Lock::AcceptFunc()
 {
 	while (1)
 	{
@@ -260,7 +260,7 @@ void LanServer_Lock::AcceptFunc()
 	}
 }
 
-void LanServer_Lock::CompleteAccept(SOCKET socket)
+void NetServer_Lock::CompleteAccept(SOCKET socket)
 {
 	tps_accept_++;
 	count_accept_++;
@@ -312,7 +312,7 @@ void LanServer_Lock::CompleteAccept(SOCKET socket)
 	}
 }
 
-void LanServer_Lock::AcceptPost(Session* session)
+void NetServer_Lock::AcceptPost(Session* session)
 {
 	ZeroMemory(&session->acceptOverlapped_.overlapped_, sizeof(WSAOVERLAPPED));
 
@@ -337,7 +337,7 @@ void LanServer_Lock::AcceptPost(Session* session)
 	}
 }
 
-void LanServer_Lock::CompleteAccept(Session* session)
+void NetServer_Lock::CompleteAccept(Session* session)
 {
 	tps_accept_++;
 	count_accept_++;
@@ -373,14 +373,14 @@ void LanServer_Lock::CompleteAccept(Session* session)
 	RecvPost(session);
 }
 
-unsigned int __stdcall LanServer_Lock::WorkerThread(void* param)
+unsigned int __stdcall NetServer_Lock::WorkerThread(void* param)
 {
-	LanServer_Lock* server = (LanServer_Lock*)param;
+	NetServer_Lock* server = (NetServer_Lock*)param;
 	server->WorkerFunc();
 	return 0;
 }
 
-void LanServer_Lock::WorkerFunc()
+void NetServer_Lock::WorkerFunc()
 {
 	DWORD numOfBytes;
 	Session* session;
@@ -428,19 +428,20 @@ void LanServer_Lock::WorkerFunc()
 				}
 
 				// 1236 내가 연결을 끊었을때
-				// 세션 정리때 closesocket을 하므로 지금 구조에선 shutdown 호출시만 발생 가능
-				//if (error == ERROR_CONNECTION_ABORTED)
-				//{
-				//	ReleaseSession(session);
-				//	continue;
-				//}
+				// 세션 정리때 closesocket하는 구조라 발생 불가
+				// CancelIO 사용시 취소 이후 송수신 호출시 발생 가능
+				if (error == ERROR_CONNECTION_ABORTED)
+				{
+					ReleaseSession(session);
+					continue;
+				}
 
 				// 121 tcp 재전송 최대 횟수 초과시
-				//if (error == ERROR_SEM_TIMEOUT)
-				//{
-				//	ReleaseSession(session);
-				//	continue;
-				//}
+				if (error == ERROR_SEM_TIMEOUT)
+				{
+					ReleaseSession(session);
+					continue;
+				}
 
 				LOG("NETWORK", ELOG::ERROR_LEVEL, "recv thread GQCS() error=%d / id=0x%016llx", error, session->sessionId_);
 				__debugbreak();

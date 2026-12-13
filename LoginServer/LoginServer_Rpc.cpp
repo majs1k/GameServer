@@ -10,7 +10,6 @@ bool LoginServer::CS_LOGIN_REQ_LOGIN(uint64_t sessionId, int64_t userId, Session
 	// TODO: DB 접근 시간 측정
 
 	count_loginWait_++;
-	DWORD time = GetTickCount();
 
 	/// + 특정 플랫폼 API로 조회 -> 인증 성공 -> 세션키 발급(sessionKey)
 
@@ -78,9 +77,9 @@ bool LoginServer::CS_LOGIN_REQ_LOGIN(uint64_t sessionId, int64_t userId, Session
 	email = query.result->getString("email").asStdString();
 	nickname = query.result->getString("nickname").asStdString();
 
-	mysql_.Execute(
-		"UPDATE users SET last_login_at = CURRENT_TIMESTAMP WHERE user_id = " + std::to_string(userId)
-	);
+	//mysql_.Execute(
+	//	"UPDATE users SET last_login_at = CURRENT_TIMESTAMP WHERE user_id = " + std::to_string(userId)
+	//);
 
 	/// lvalue가 와야함
 	/// 로그인 응답

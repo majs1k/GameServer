@@ -55,39 +55,38 @@ void LoginServer::Monitoring()
 	int tps_recv = tps_recv_.exchange(0);
 	int tps_send = tps_send_.exchange(0);
 
-	printf("-------------------------\n");
-	printf("        Login SERVER\n");
-	printf("-------------------------\n");
+	printf("---------------------------\n");
+	printf("         Login SERVER\n");
+	printf("---------------------------\n");
 
-	printf("%14s : %8d\n\n", "Session", sessionCount_.load());
+	printf("%14s : %10d\n\n", "Session", sessionCount_.load());
 
-	printf("%14s : %8d\n", "Accept", count_accept_.load());
-	printf("%14s : %8d\n", "Discon", count_disconnect_.load());
-	printf("%14s : %8d\n", "Timeout", count_recv_timeout_.load());
-	printf("%14s : %8d / %2d\n\n", "Worker", count_worker_.load(), workerMax_);
+	printf("%14s : %10d\n", "Accept", count_accept_.load());
+	printf("%14s : %10d\n", "Discon", count_disconnect_.load());
+	printf("%14s : %10d\n", "Timeout", count_recv_timeout_.load());
+	printf("%14s : %10d / %2d\n\n", "Worker", count_worker_.load(), workerMax_);
 
-	printf("%14s : %8d\n", "Accept TPS", tps_accept);
-	printf("%14s : %8d\n", "Update TPS", tps_update);
-	printf("%14s : %8d\n", "Wait Thread", count_loginWait_.load());
-	//printf("%14s : %8d\n", "Login avg(ms)", 10);
-	printf("%14s : %8d\n", "RecvM TPS", tps_recv);
-	printf("%14s : %8d\n\n", "SendM TPS", tps_send);
+	printf("%14s : %10d\n", "Accept TPS", tps_accept);
+	printf("%14s : %10d\n", "Update TPS", tps_update);
+	printf("%14s : %10d\n", "Wait Thread", count_loginWait_.load());
+	//printf("%14s : %10d\n", "Login avg(ms)", 10);
+	printf("%14s : %10d\n", "RecvM TPS", tps_recv);
+	printf("%14s : %10d\n\n", "SendM TPS", tps_send);
 
-	printf("%14s : %8d\n\n", "Packet Pool", packetPool_.Capacity());
-
+	printf("%14s : %10d\n\n", "Packet Pool", packetPool_.Capacity());
 
 	cpuUsage.UpdateCpuTime();
 	monitor.Update();
 
-	printf("%14s : %8.2f %% / U %5.2f %% / K %5.2f %%\n",
+	printf("%14s : %10.2f %% / U %10.2f %% / K %10.2f %%\n",
 		"Process CPU", cpuUsage.ProcessTotal(),
 		cpuUsage.ProcessUser(), cpuUsage.ProcessKernel());
 
-	printf("%14s : %8.2f MB\n",
+	printf("%14s : %10.2f MB\n",
 		"Private Mem", monitor.PrivateMemoryMB());
 
-	printf("%14s : %8.2f KB/s\n", "Network Recv", monitor.NetworkRecvKB());
-	printf("%14s : %8.2f KB/s\n\n", "Network Send", monitor.NetworkSendKB());
+	printf("%14s : %10.2f KB/s\n", "Network Recv", monitor.NetworkRecvKB());
+	printf("%14s : %10.2f KB/s\n\n", "Network Send", monitor.NetworkSendKB());
 
 	if (isConnectedMonitor_)
 	{

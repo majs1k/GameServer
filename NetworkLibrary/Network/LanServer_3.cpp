@@ -23,17 +23,7 @@ void LanServer::RecvPost(Session* session)
 
 		bufferCount = 2;
 	}
-
-	int c = InterlockedIncrement(&session->ioCount_);
-
 	int retval = WSARecv(session->socket_, wsaBuf, bufferCount, nullptr, &flags, (WSAOVERLAPPED*)&session->recvOverlapped_, NULL);
-
-	if (InterlockedCompareExchange(&session->disconnectFlag_, 0, 0) == 1)
-	{
-		CancelIoEx(reinterpret_cast<HANDLE>(session->socket_), nullptr);
-	}
-
-	ReleaseSession(session);
 
 	if (retval == SOCKET_ERROR)
 	{
@@ -58,11 +48,18 @@ void LanServer::RecvPost(Session* session)
 			return;
 		}
 
+		// 1168 ERROR_NOT_FOUND
+		// 잘 모르겠으나 CancelIO 적용후, dummy attack시 발생
+		if (error == ERROR_NOT_FOUND)
+		{
+			ReleaseSession(session);
+			return;
+		}
+
 		LOG("NETWORK", ELOG::ERROR_LEVEL, "WSARecv() error=%d / id=0x%016llx", error, session->sessionId_);
 		__debugbreak();
 		ReleaseSession(session);
 	}
-
 }
 
 void LanServer::CompleteRecv(Session* session, int numOfBytes)
@@ -135,6 +132,13 @@ void LanServer::CompleteRecv(Session* session, int numOfBytes)
 	int c = InterlockedIncrement(&session->ioCount_);
 
 	RecvPost(session);
+
+	/// 추가
+	if (InterlockedCompareExchange(&session->disconnectFlag_, 0, 0) == 1)
+	{
+		CancelIoEx(reinterpret_cast<HANDLE>(session->socket_), nullptr);
+	}
+
 	ReleaseSession(session);
 }
 

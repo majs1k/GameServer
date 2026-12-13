@@ -46,6 +46,31 @@ bool RpcStub::SC_LOGIN_RES_LOGIN(uint64_t sessionId, int64_t userId, byte status
     return true;
 }
 
+bool RpcStub::CS_GAME_REQ_LOGIN(uint64_t sessionId, int64_t playerId, SessionKey& sessionKey, int version)
+{
+    return true;
+}
+
+bool RpcStub::SC_GAME_RES_LOGIN(uint64_t sessionId, byte status, int64_t playerId)
+{
+    return true;
+}
+
+bool RpcStub::CS_GAME_REQ_ECHO(uint64_t sessionId, int64_t playerId, int64_t sendTick)
+{
+    return true;
+}
+
+bool RpcStub::SC_GAME_RES_ECHO(uint64_t sessionId, int64_t playerId, int64_t sendTick)
+{
+    return true;
+}
+
+bool RpcStub::CS_GAME_REQ_HEARTBEAT(uint64_t sessionId)
+{
+    return true;
+}
+
 bool RpcStub::SS_MONITOR_REQ_LOGIN(uint64_t sessionId, int serverNo)
 {
     return true;

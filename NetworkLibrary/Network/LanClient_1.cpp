@@ -185,18 +185,18 @@ void LanClient::WorkerFunc()
 
 				// 1236 내가 연결을 끊었을때
 				// 세션 정리때 closesocket을 하므로 지금 구조에선 shutdown 호출시만 발생 가능
-				//if (error == ERROR_CONNECTION_ABORTED)
-				//{
-				//	ReleaseSession(session);
-				//	continue;
-				//}
+				if (error == ERROR_CONNECTION_ABORTED)
+				{
+					ReleaseSession(session);
+					continue;
+				}
 
 				// 121 tcp 재전송 최대 횟수 초과시
-				//if (error == ERROR_SEM_TIMEOUT)
-				//{
-				//	ReleaseSession(session);
-				//	continue;
-				//}
+				if (error == ERROR_SEM_TIMEOUT)
+				{
+					ReleaseSession(session);
+					continue;
+				}
 
 				LOG("NETWORK", ELOG::ERROR_LEVEL, "recv thread GQCS() error=%d / id=0x%016llx", error, session->sessionId_);
 				__debugbreak();

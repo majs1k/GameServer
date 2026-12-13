@@ -43,9 +43,15 @@ class MySQL
 {
 public:
 
+	const std::string host_ = g_Config.GetString("MYSQL_HOST");
+	const std::string user_ = g_Config.GetString("MYSQL_USER");
+	const std::string password_ = g_Config.GetString("MYSQL_PASSWORD");
+	const std::string schema_ = g_Config.GetString("MYSQL_SCHEMA");
+
+
 	MySQL()
 	{
-		Connect(g_Config.GetString("MYSQL_HOST"), g_Config.GetString("MYSQL_USER"), g_Config.GetString("MYSQL_PASSWORD"), g_Config.GetString("MYSQL_SCHEMA"));
+		Connect();
 	}
 
 	~MySQL()
@@ -59,8 +65,7 @@ public:
 	MySQL(const MySQL&) = delete;
 	MySQL& operator=(const MySQL&) = delete;
 
-	// TODO: 재연결
-	void Connect(const std::string& host, const std::string& user, const std::string& password, const std::string& schema)
+	void Connect()
 	{
 		try
 		{
@@ -73,10 +78,10 @@ public:
 			driver_ = sql::mysql::get_mysql_driver_instance();
 			sql::ConnectOptionsMap connectionProperties;
 
-			connectionProperties["hostName"] = host;
-			connectionProperties["userName"] = user;
-			connectionProperties["password"] = password;
-			connectionProperties["schema"] = schema;
+			connectionProperties["hostName"] = host_;
+			connectionProperties["userName"] = user_;
+			connectionProperties["password"] = password_;
+			connectionProperties["schema"] = schema_;
 
 			// 여러 SQL 문장을 하나의 문자열로 실행 허용
 			connectionProperties["CLIENT_MULTI_STATEMENTS"] = true;
@@ -102,6 +107,16 @@ public:
 		catch (sql::SQLException& e)
 		{
 			std::cout << "DB Execute Error: " << e.what() << std::endl;
+
+			int errorCode = e.getErrorCode();
+
+			// Lost connection
+			if (errorCode == 2013)
+			{
+				Reconnect();
+				return;
+			}
+
 			__debugbreak();
 		}
 	}
@@ -129,6 +144,17 @@ public:
 		catch (sql::SQLException& e)
 		{
 			std::cout << "DB ExecuteMulti Error: " << e.what() << std::endl;
+
+			int errorCode = e.getErrorCode();
+
+			if (errorCode == 2013 || errorCode == 4031)
+			{
+				Reconnect();
+
+				// 쿼리 실행하지 않고 리턴
+				return;
+			}
+
 			__debugbreak();
 		}
 	}
@@ -138,25 +164,57 @@ public:
 	{
 		QueryResult queryResult;
 
-		try
+		for (int i = 0; i < 2; i++)
 		{
-			queryResult.statement.reset(connection_->createStatement());
+			try
+			{
+				queryResult.statement.reset(connection_->createStatement());
+				queryResult.result.reset(queryResult.statement->executeQuery(query));
 
-			queryResult.result.reset(queryResult.statement->executeQuery(query));
+				return queryResult;
+			}
+			catch (sql::SQLException& e)
+			{
+				std::cout << e.what() << std::endl;
 
-			return queryResult;
-		}
-		catch (sql::SQLException& e)
-		{
-			std::cout << e.what() << std::endl;
-			__debugbreak();
-			return {};
+				int errorCode = e.getErrorCode();
+
+				// 2013 Lost connection to MySQL server during query
+				// 쿼리 실행 중 MySQL 서버와의 연결이 예기치 않게 끊어졌을 때 발생
+				// 4031 ER_CLIENT_INTERACTION_TIMEOUT
+				// 클라이언트 세션이 유휴(idle) 상태로 너무 오래 방치되어 서버가 연결을 강제로 끊었을 때 발생
+				if (errorCode == 2013 || errorCode == 4031)
+				{
+					Reconnect();
+
+					// 기존 Statement, ResultSet 정리
+					queryResult.statement.reset();
+					queryResult.result.reset();
+
+					// 재시도
+					continue;
+				}
+
+				__debugbreak();
+				return {};
+			}
 		}
 	}
 
 	bool IsConnected() const
 	{
 		return connection_ && connection_->isValid();
+	}
+
+	void Reconnect()
+	{
+		std::cout << "DB Reconnecting..." << std::endl;
+
+		// 기존 연결 폐기
+		connection_.reset();
+
+		// 새 연결 생성
+		Connect();
 	}
 
 private:

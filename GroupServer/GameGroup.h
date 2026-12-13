@@ -1,9 +1,8 @@
 #pragma once
 #include "Utils/Group.h"
-#include "RPC/RpcStub.h"
 #include "RpcModule.h"
-#include "RPC/RpcProxy.h"
-#include "Utils/Logger.h"
+
+#include "RPC/RpcStub.h"
 
 class GroupServer;
 
@@ -14,36 +13,14 @@ class GameGroup : public Group, public RpcStub
 
 public:
 
-	GameGroup(GroupServer* server)
-	{
-		server_ = server;
+	GameGroup(GroupServer* server);
 
-		groupDispatcher_.stub_ = this;
-	}
+	bool OnGroupJoin(uint64_t sessionId);
+	bool OnGroupLeave(uint64_t sessionId);
+	void OnGroupUpdate();
 
-	bool OnGroupJoin(uint64_t sessionId)
-	{
-		count_player_++;
-		return true;
-	}
-
-	bool OnGroupLeave(uint64_t sessionId)
-	{
-		count_player_--;
-		return true;
-	}
-
-	void OnGroupUpdate()
-	{
-	}
-
-	// TODO: ¼öÁ¤
-	bool CS_CHAT_REQ_SECTOR_MOVE(uint64_t sessionId, int64_t playerId, ushort sectorX, ushort sectorY)
-	{
-
-
-		return true;
-	}
+	bool CS_GAME_REQ_ECHO(uint64_t sessionId, int64_t playerId, int64_t sendTick) override;
+	bool CS_GAME_REQ_HEARTBEAT(uint64_t sessionId) override;
 
 	GroupServer* server_;
 	std::atomic<int> count_player_ = 0;

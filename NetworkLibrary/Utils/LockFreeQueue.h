@@ -57,7 +57,7 @@ public:
 	LockFreeQueue()
 	{
 		//Node* node = new Node();
-		Node* node = pool_<T>.Alloc();
+		Node* node = g_LockFreeNodePool_<T>.Alloc();
 
 		uint64_t dummy = MakeAddress(node, 1);
 
@@ -76,7 +76,7 @@ public:
 			Node* topPtr = GetPtr(cur);
 			uint64_t next = topPtr->next_;
 
-			pool_<T>.Free(topPtr);
+			g_LockFreeNodePool_<T>.Free(topPtr);
 			cur = next;
 		}
 	}
@@ -84,7 +84,7 @@ public:
 	void Enqueue(T value)
 	{
 		//Node* node = new Node();
-		Node* node = pool_<T>.Alloc();
+		Node* node = g_LockFreeNodePool_<T>.Alloc();
 		node->Initialize(value);
 
 		uint64_t nodeAddr;
@@ -174,7 +174,7 @@ public:
 					value = n->data_;
 
 					//delete frontPtr;
-					pool_<T>.Free(frontPtr);
+					g_LockFreeNodePool_<T>.Free(frontPtr);
 					break;
 				}
 			}

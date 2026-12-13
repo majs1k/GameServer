@@ -119,6 +119,71 @@ void RpcProxy::SC_LOGIN_RES_LOGIN(uint64_t sessionId, int64_t userId, byte statu
     packet->Free();
 }
 
+void RpcProxy::CS_GAME_REQ_LOGIN(uint64_t sessionId, int64_t playerId, SessionKey& sessionKey, int version)
+{
+    Packet* packet = packetPool_.Alloc();
+    packet->Initialize(sizeof(NET_HEADER));
+
+    *packet << static_cast<unsigned short>(1001);
+    *packet << playerId << sessionKey << version;
+
+    owner_->SendPacket(sessionId, packet);
+
+    packet->Free();
+}
+
+void RpcProxy::SC_GAME_RES_LOGIN(uint64_t sessionId, byte status, int64_t playerId)
+{
+    Packet* packet = packetPool_.Alloc();
+    packet->Initialize(sizeof(NET_HEADER));
+
+    *packet << static_cast<unsigned short>(1002);
+    *packet << status << playerId;
+
+    owner_->SendPacket(sessionId, packet);
+
+    packet->Free();
+}
+
+void RpcProxy::CS_GAME_REQ_ECHO(uint64_t sessionId, int64_t playerId, int64_t sendTick)
+{
+    Packet* packet = packetPool_.Alloc();
+    packet->Initialize(sizeof(NET_HEADER));
+
+    *packet << static_cast<unsigned short>(5000);
+    *packet << playerId << sendTick;
+
+    owner_->SendPacket(sessionId, packet);
+
+    packet->Free();
+}
+
+void RpcProxy::SC_GAME_RES_ECHO(uint64_t sessionId, int64_t playerId, int64_t sendTick)
+{
+    Packet* packet = packetPool_.Alloc();
+    packet->Initialize(sizeof(NET_HEADER));
+
+    *packet << static_cast<unsigned short>(5001);
+    *packet << playerId << sendTick;
+
+    owner_->SendPacket(sessionId, packet);
+
+    packet->Free();
+}
+
+void RpcProxy::CS_GAME_REQ_HEARTBEAT(uint64_t sessionId)
+{
+    Packet* packet = packetPool_.Alloc();
+    packet->Initialize(sizeof(NET_HEADER));
+
+    *packet << static_cast<unsigned short>(5002);
+    *packet;
+
+    owner_->SendPacket(sessionId, packet);
+
+    packet->Free();
+}
+
 void RpcProxy::SS_MONITOR_REQ_LOGIN(uint64_t sessionId, int serverNo)
 {
     Packet* packet = packetPool_.Alloc();
@@ -320,6 +385,86 @@ void RpcProxy::SC_LOGIN_RES_LOGIN(std::vector<uint64_t>& sessionIds, int64_t use
 
     *packet << static_cast<unsigned short>(102);
     *packet << userId << status << email << nickname << gameServerIp << gameServerPort << chatServerIp << chatServerPort;
+
+    for (auto& sessionId : sessionIds)
+    {
+        owner_->SendPacket(sessionId, packet);
+    }
+
+    packet->Free();
+}
+
+void RpcProxy::CS_GAME_REQ_LOGIN(std::vector<uint64_t>& sessionIds, int64_t playerId, SessionKey& sessionKey, int version)
+{
+    Packet* packet = packetPool_.Alloc();
+    packet->Initialize(sizeof(NET_HEADER));
+
+    *packet << static_cast<unsigned short>(1001);
+    *packet << playerId << sessionKey << version;
+
+    for (auto& sessionId : sessionIds)
+    {
+        owner_->SendPacket(sessionId, packet);
+    }
+
+    packet->Free();
+}
+
+void RpcProxy::SC_GAME_RES_LOGIN(std::vector<uint64_t>& sessionIds, byte status, int64_t playerId)
+{
+    Packet* packet = packetPool_.Alloc();
+    packet->Initialize(sizeof(NET_HEADER));
+
+    *packet << static_cast<unsigned short>(1002);
+    *packet << status << playerId;
+
+    for (auto& sessionId : sessionIds)
+    {
+        owner_->SendPacket(sessionId, packet);
+    }
+
+    packet->Free();
+}
+
+void RpcProxy::CS_GAME_REQ_ECHO(std::vector<uint64_t>& sessionIds, int64_t playerId, int64_t sendTick)
+{
+    Packet* packet = packetPool_.Alloc();
+    packet->Initialize(sizeof(NET_HEADER));
+
+    *packet << static_cast<unsigned short>(5000);
+    *packet << playerId << sendTick;
+
+    for (auto& sessionId : sessionIds)
+    {
+        owner_->SendPacket(sessionId, packet);
+    }
+
+    packet->Free();
+}
+
+void RpcProxy::SC_GAME_RES_ECHO(std::vector<uint64_t>& sessionIds, int64_t playerId, int64_t sendTick)
+{
+    Packet* packet = packetPool_.Alloc();
+    packet->Initialize(sizeof(NET_HEADER));
+
+    *packet << static_cast<unsigned short>(5001);
+    *packet << playerId << sendTick;
+
+    for (auto& sessionId : sessionIds)
+    {
+        owner_->SendPacket(sessionId, packet);
+    }
+
+    packet->Free();
+}
+
+void RpcProxy::CS_GAME_REQ_HEARTBEAT(std::vector<uint64_t>& sessionIds)
+{
+    Packet* packet = packetPool_.Alloc();
+    packet->Initialize(sizeof(NET_HEADER));
+
+    *packet << static_cast<unsigned short>(5002);
+    *packet;
 
     for (auto& sessionId : sessionIds)
     {

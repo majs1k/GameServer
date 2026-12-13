@@ -6,7 +6,6 @@
 #include <unordered_map>
 
 #include "Network/NetServer.h"
-#include "Utils/Packet.h"
 #include "Utils/MemoryPool.h"
 #include "Database/MySQL.h"
 #include "Database/Redis.h"
@@ -22,23 +21,6 @@
 
 class ChatServer : public NetServer, public RpcStub
 {
-private:
-
-	struct Player
-	{
-		uint64_t sessionId_;
-		int64_t playerId_;
-		Email email_;
-		Nickname nickname_;
-		bool isDisconnected_;
-		bool isInitSector_;
-		// 0 ~ 49
-		unsigned short sectorX_;
-		unsigned short sectorY_;
-
-		void Initialize(uint64_t sessionId, int64_t playerId, Email& email, Nickname& nickname);
-	};
-
 public:
 
 	ChatServer();
@@ -59,7 +41,7 @@ private:
 	void Monitoring() override;
 
 	CpuUsage cpuUsage;
-	Monitor monitor{"ChatServer"};
+	Monitor monitor{ "ChatServer" };
 
 	MonitorClient monitorClient_;
 	bool isConnectedMonitor_ = false;
@@ -68,6 +50,21 @@ private:
 	// Player
 	// ===================================================================================== //
 private:
+
+	struct Player
+	{
+		uint64_t sessionId_;
+		int64_t playerId_;
+		Email email_;
+		Nickname nickname_;
+		bool isDisconnected_;
+		bool isInitSector_;
+		// 0 ~ 49
+		unsigned short sectorX_;
+		unsigned short sectorY_;
+
+		void Initialize(uint64_t sessionId, int64_t playerId, Email& email, Nickname& nickname);
+	};
 
 	MemoryPool<Player> playerPool_;
 	std::unordered_map<uint64_t, Player*> sessionIdToPlayer_;
@@ -140,12 +137,15 @@ private:
 	LockFreeQueue<Message*> messageQueue_;
 	MemoryPoolTls<Message> messagePool_;
 
+	std::recursive_mutex contentsLock_;
+	//std::recursive_mutex dbReadLock_;
+
 
 	// ===================================================================================== //
 	// DB
 	// ===================================================================================== //
 private:
 
-	MySQL mysql_;
-	Redis redis_;
+	//MySQL mysql_;
+	RedisTls redis_;
 };

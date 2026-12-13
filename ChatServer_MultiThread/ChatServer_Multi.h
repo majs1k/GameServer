@@ -3,8 +3,6 @@
 #include <unordered_map>
 
 #include "Network/NetServer.h"
-#include "Utils/Packet.h"
-#include "Utils/MemoryPoolTls.h"
 
 #include "CommonProtocol.h"
 #include "RpcModule.h"
@@ -82,6 +80,6 @@ private:
 
 	MapGroup* SectorToMapGroup(unsigned short x, unsigned short y);
 
-	std::vector< std::unique_ptr<MapGroup>> mapGroups_;
+	std::vector<MapGroup*> mapGroups_;
 	constexpr static int MAP_GROUP_MAX = 4;
 };

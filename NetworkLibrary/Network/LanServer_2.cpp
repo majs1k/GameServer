@@ -136,9 +136,6 @@ void LanServer::CheckRecvTimeout()
 		if (session->ioCount_ & RELEASE_MASK)
 			continue;
 
-		if (session->lastRecvTime_ == 0)
-			continue;
-
 		int64_t timeDiff = GetTickCount64() - session->lastRecvTime_;
 
 		if (timeDiff > recvTimeoutMs)

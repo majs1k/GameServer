@@ -1,13 +1,12 @@
 #pragma once
 #include <vector>
 #include <list>
+#include <thread>
 #include <mutex>
 #include <atomic>
-#include "../Utils/TickController.h"
 #include "../Rpc/RpcDispatcher.h"
-#include "../Network/NetServer.h"
 
-//class Packet;
+#include "../Utils/TickController.h"
 
 
 class Group
@@ -16,13 +15,19 @@ class Group
 
 public:
 
-	virtual ~Group() = default;
+	virtual ~Group()
+	{
+		if (groupThread_.joinable())
+		{
+			groupThread_.join();
+		}
+	}
 
 	virtual bool OnGroupJoin(uint64_t sessionId) = 0;
 	virtual bool OnGroupLeave(uint64_t sessionId) = 0;
 	virtual void OnGroupUpdate() = 0;
 
-	int Fps()
+	int Fps() const
 	{
 		return tickController_.Fps();
 	}
@@ -30,23 +35,8 @@ public:
 	std::atomic<int> tps_update_ = 0;
 	std::atomic<int> count_join_ = 0;
 	std::atomic<int> count_leave_ = 0;
-	std::atomic<int> count_release_ = 0;
 
-	TickController tickController_{ 1 };
+	std::thread groupThread_;
 	RpcDispatcher groupDispatcher_;
-
-	//std::mutex mutex_;
-	//std::condition_variable cv_;
-
-	//void Notify()
-	//{
-	//	std::lock_guard<std::mutex> lock(mutex_);
-	//	cv_.notify_one();
-	//}
-
-	//void Wait()
-	//{
-	//	std::unique_lock<std::mutex> lock(mutex_);
-	//	cv_.wait(lock);
-	//}
+	TickController tickController_{ 20 };
 };

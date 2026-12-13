@@ -34,16 +34,16 @@ bool NetServer::Disconnect(uint64_t sessionId)
 	}
 
 	count_disconnect_++;
+	
 	InterlockedExchange(&session->disconnectFlag_, 1);
-
-	//LOG("NETWORK", ELOG::ERROR_LEVEL, "Disconnect() id=0x%016llx / iocount=%d", session->sessionId_, count+1);
-
 	CancelIoEx(reinterpret_cast<HANDLE>(session->socket_), nullptr);
 
-	// shutdown은 서버에서 절대 사용하지 않음. FIN을 보내는 행위는 절대 금지
-	//shutdown(session->socket_, SD_BOTH);
+	//if (InterlockedExchange(&session->disconnectFlag_, 1) == 0)
+	//{
+	//	CancelIoEx(reinterpret_cast<HANDLE>(session->socket_), nullptr);
+	//}
 
-	//LOG("NETWORK", ELOG::SYSTEM_LEVEL, "session disconn / id=0x%016llx / so=0x%016llx", session->sessionId_, session->socket_);
+	//LOG("NETWORK", ELOG::ERROR_LEVEL, "Disconnect() id=0x%016llx / iocount=%d", session->sessionId_, session->ioCount_);
 	// 세션 보장용 카운트 감소
 	ReleaseSession(session);
 	return true;
@@ -51,6 +51,8 @@ bool NetServer::Disconnect(uint64_t sessionId)
 
 bool NetServer::SendPacket(uint64_t sessionId, Packet* packet)
 {
+	//PRO("Send");
+
 	if (packet == nullptr)
 		__debugbreak();
 
@@ -101,6 +103,8 @@ bool NetServer::SendPacket(uint64_t sessionId, Packet* packet)
 	session->sendQueue_.Enqueue(packet);
 
 	tps_send_++;
+	
+	//LOG("NETWORK", ELOG::ERROR_LEVEL, "SendPacket() id=0x%016llx / count=%d", session->sessionId_, session->ioCount_);
 
 	//SendPost(session);
 
@@ -144,9 +148,6 @@ void NetServer::CheckRecvTimeout()
 			continue;
 
 		if (session->ioCount_ & RELEASE_MASK)
-			continue;
-
-		if (session->lastRecvTime_ == 0)
 			continue;
 
 		int64_t timeDiff = GetTickCount64() - session->lastRecvTime_;

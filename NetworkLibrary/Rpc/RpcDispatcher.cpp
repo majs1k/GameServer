@@ -143,6 +143,75 @@ bool RpcDispatcher::DispatchPacket(uint64_t sessionId, Packet* packet, unsigned 
 
         return stub_->SC_LOGIN_RES_LOGIN(sessionId, userId, status, email, nickname, gameServerIp, gameServerPort, chatServerIp, chatServerPort);
     }
+    case 1001:
+    {
+        stub_->tps_CS_GAME_REQ_LOGIN_++;
+
+		int64_t playerId;
+		SessionKey sessionKey;
+		int version;
+
+        *packet >> playerId >> sessionKey >> version;
+
+        if (packet->IsError())
+            return false;
+
+        return stub_->CS_GAME_REQ_LOGIN(sessionId, playerId, sessionKey, version);
+    }
+    case 1002:
+    {
+        stub_->tps_SC_GAME_RES_LOGIN_++;
+
+		byte status;
+		int64_t playerId;
+
+        *packet >> status >> playerId;
+
+        if (packet->IsError())
+            return false;
+
+        return stub_->SC_GAME_RES_LOGIN(sessionId, status, playerId);
+    }
+    case 5000:
+    {
+        stub_->tps_CS_GAME_REQ_ECHO_++;
+
+		int64_t playerId;
+		int64_t sendTick;
+
+        *packet >> playerId >> sendTick;
+
+        if (packet->IsError())
+            return false;
+
+        return stub_->CS_GAME_REQ_ECHO(sessionId, playerId, sendTick);
+    }
+    case 5001:
+    {
+        stub_->tps_SC_GAME_RES_ECHO_++;
+
+		int64_t playerId;
+		int64_t sendTick;
+
+        *packet >> playerId >> sendTick;
+
+        if (packet->IsError())
+            return false;
+
+        return stub_->SC_GAME_RES_ECHO(sessionId, playerId, sendTick);
+    }
+    case 5002:
+    {
+        stub_->tps_CS_GAME_REQ_HEARTBEAT_++;
+
+
+        *packet;
+
+        if (packet->IsError())
+            return false;
+
+        return stub_->CS_GAME_REQ_HEARTBEAT(sessionId);
+    }
     case 20001:
     {
         stub_->tps_SS_MONITOR_REQ_LOGIN_++;
