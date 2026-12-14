@@ -108,8 +108,10 @@ bool NetServer::SendPacket(uint64_t sessionId, Packet* packet)
 
 	//SendPost(session);
 
+	//PRO_BEGIN("SEND");
 	InterlockedIncrement(&session->ioCount_);
 	PostQueuedCompletionStatus(iocp_, 0, (ULONG_PTR)session, nullptr);
+	//PRO_END("SEND");
 
 	// 세션 보장용 카운트 감소
 	ReleaseSession(session);

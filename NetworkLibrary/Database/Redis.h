@@ -1,4 +1,5 @@
 #pragma once
+#pragma comment(lib, "hiredis.lib")
 
 #ifdef _MSC_VER
 #include <winsock2.h>

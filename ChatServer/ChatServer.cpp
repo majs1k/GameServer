@@ -15,14 +15,14 @@ void ChatServer::Player::Initialize(uint64_t sessionId, int64_t playerId, Email&
 
 ChatServer::ChatServer()
 {
-	rpc_.owner_ = this;
+	proxy_.owner_ = this;
 	rpcDispatcher_.stub_ = this;
 
 	contentsThread_ = std::thread(ContentsThread, this);
 
 	/// 모니터링 필요 없을 시 아래 주석 처리
-	monitorClient_.Connect("127.0.0.1", 10002);
-	isConnectedMonitor_ = true;
+	//monitorClient_.Connect("127.0.0.1", 10002);
+	//isConnectedMonitor_ = true;
 }
 
 ChatServer::~ChatServer()
@@ -41,65 +41,65 @@ void ChatServer::OnAccept(uint64_t sessionId)
 
 void ChatServer::OnRelease(uint64_t sessionId)
 {
-	//RemovePlayer(sessionId);
+	RemovePlayer(sessionId);
 
 
 	/// HACK: 로그인 연동 버전
-	std::lock_guard<std::recursive_mutex> lock(contentsLock_);
+	//std::lock_guard<std::recursive_mutex> lock(contentsLock_);
 
 
-	auto it = sessionIdToPlayer_.find(sessionId);
+	//auto it = sessionIdToPlayer_.find(sessionId);
 
-	if (it == sessionIdToPlayer_.end())
-		return;
+	//if (it == sessionIdToPlayer_.end())
+	//	return;
 
-	Player* player = it->second;
+	//Player* player = it->second;
 
-	sessionIdToPlayer_.erase(sessionId);
+	//sessionIdToPlayer_.erase(sessionId);
 
-	if (!player->isDisconnected_)
-	{
-		playerMap_.erase({ player->playerId_ });
+	//if (!player->isDisconnected_)
+	//{
+	//	playerMap_.erase({ player->playerId_ });
 
-		if (player->isInitSector_)
-		{
-			sector_[player->sectorY_][player->sectorX_].remove(player);
-		}
-	}
+	//	if (player->isInitSector_)
+	//	{
+	//		sector_[player->sectorY_][player->sectorX_].remove(player);
+	//	}
+	//}
 
-	// + 다른 플레이어들에게 퇴장 알림
+	//// + 다른 플레이어들에게 퇴장 알림
 
-	playerPool_.Free(player);
-	return;
+	//playerPool_.Free(player);
+	//return;
 }
 
 void ChatServer::OnRecv(uint64_t sessionId, Packet* packet)
 {
-	//unsigned short type;
-	//*packet >> type;
-	//
-	//Message* message = messagePool_.Alloc();
-	//message->Initialize(sessionId, packet, NETWORK_PACKET, type);
-	//packet->AddRef();
-	//
-	//messageQueue_.Enqueue(message);
-
-
-	/// HACK: 로그인 연동 버전
 	unsigned short type;
 	*packet >> type;
 
-	bool success;
-	tps_update_++;
+	Message* message = messagePool_.Alloc();
+	message->Initialize(sessionId, packet, NETWORK_PACKET, type);
+	packet->AddRef();
 
-	success = rpcDispatcher_.DispatchPacket(sessionId, packet, type);
+	messageQueue_.Enqueue(message);
 
-	if (!success)
-	{
-		Disconnect(sessionId);
-	}
 
-	packet->Free();
+	/// HACK: 로그인 연동 버전
+	//unsigned short type;
+	//*packet >> type;
+
+	//bool success;
+	//tps_update_++;
+
+	//success = rpcDispatcher_.DispatchPacket(sessionId, packet, type);
+
+	//if (!success)
+	//{
+	//	Disconnect(sessionId);
+	//}
+
+	//packet->Free();
 }
 
 void ChatServer::Monitoring()

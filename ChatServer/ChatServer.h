@@ -1,11 +1,9 @@
 #pragma once
-#pragma comment(lib, "mysqlcppconn.lib")
-#pragma comment(lib, "hiredis.lib")
-
 #include <list>
 #include <unordered_map>
 
-#include "Network/NetServer.h"
+//#include "Network/NetServer.h"
+#include "Network_Lock/NetServer_Lock.h"
 #include "Utils/MemoryPool.h"
 #include "Database/MySQL.h"
 #include "Database/Redis.h"
@@ -106,7 +104,7 @@ private:
 	bool CS_CHAT_REQ_CHAT(uint64_t sessionId, int64_t playerId, Chat& chat) override;
 	bool CS_CHAT_REQ_HEARTBEAT(uint64_t sessionId) override;
 
-	RpcProxy rpc_;
+	RpcProxy proxy_;
 
 	// ===================================================================================== //
 	// Message

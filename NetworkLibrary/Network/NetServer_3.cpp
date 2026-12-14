@@ -42,20 +42,20 @@ void NetServer::RecvPost(Session* session)
 
 		// 10038 내가 연결을 끊었을때 (closesocket)
 		// 세션 정리때 소켓을 닫는 구조라 이 에러가 정상적인 상황에선 불가능
-		if (error == WSAENOTSOCK)
-		{
-			__debugbreak();
-			ReleaseSession(session);
-			return;
-		}
+		//if (error == WSAENOTSOCK)
+		//{
+		//	__debugbreak();
+		//	ReleaseSession(session);
+		//	return;
+		//}
 
 		// 1168 ERROR_NOT_FOUND
-		// 잘 모르겠으나 CancelIO 적용후, dummy attack시 발생
-		if (error == ERROR_NOT_FOUND)
-		{
-			ReleaseSession(session);
-			return;
-		}
+		// CancelIO 적용후, dummy attack시 발생?
+		//if (error == ERROR_NOT_FOUND)
+		//{
+		//	ReleaseSession(session);
+		//	return;
+		//}
 
 		LOG("NETWORK", ELOG::ERROR_LEVEL, "WSARecv() error=%d / id=0x%016llx", error, session->sessionId_);
 		__debugbreak();
@@ -526,7 +526,7 @@ void NetServer::ReleaseSession(Session* session)
 		//	debuggingMap_.erase(it);
 		//}
 
-		//LOG("NETWORK", ELOG::SYSTEM_LEVEL, "session release / id=0x%016llx", session->sessionId_);
+		LOG("NETWORK", ELOG::SYSTEM_LEVEL, "session release / id=0x%016llx", session->sessionId_);
 
 		/// accept 스레드 사용 시
 		closesocket(session->socket_);

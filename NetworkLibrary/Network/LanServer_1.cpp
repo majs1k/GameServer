@@ -285,7 +285,7 @@ void LanServer::CompleteAccept(SOCKET socket)
 
 	if (sessionCount_.load() >= sessionMax_)
 	{
-		LOG("NETWORK", ELOG::SYSTEM_LEVEL, "sessions full");
+		//LOG("NETWORK", ELOG::SYSTEM_LEVEL, "sessions full");
 		closesocket(socket);
 		return;
 	}
@@ -424,7 +424,7 @@ void LanServer::WorkerFunc()
 
 				// 1236 내가 연결을 끊었을때
 				// 세션 정리때 closesocket하는 구조라 발생 불가
-				// CancelIO 사용시 취소 이후 송수신 호출시 발생 가능
+				// send 중에 CancelIoEx() 호출시 반환 가능
 				if (error == ERROR_CONNECTION_ABORTED)
 				{
 					ReleaseSession(session);

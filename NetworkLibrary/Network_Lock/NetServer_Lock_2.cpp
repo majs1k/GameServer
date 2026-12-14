@@ -6,7 +6,7 @@
 #include <Windows.h>
 
 
-bool NetServer_Lock::Disconnect(uint64_t sessionId)
+bool NetServer::Disconnect(uint64_t sessionId)
 {
 	Session* session;
 
@@ -30,7 +30,7 @@ bool NetServer_Lock::Disconnect(uint64_t sessionId)
 	return true;
 }
 
-bool NetServer_Lock::SendPacket(uint64_t sessionId, Packet* packet)
+bool NetServer::SendPacket(uint64_t sessionId, Packet* packet)
 {
 	if (packet == nullptr)
 		__debugbreak();
@@ -74,19 +74,19 @@ bool NetServer_Lock::SendPacket(uint64_t sessionId, Packet* packet)
 	packet->AddRef();
 	session->sendQueue_.push(packet);
 
+	session->sessionLock_.unlock();
+
 	tps_send_++;
 
-	//SendPost(session);
+	SendPost(session);
 
-	InterlockedIncrement(&session->ioCount_);
-	PostQueuedCompletionStatus(iocp_, 0, (ULONG_PTR)session, nullptr);
-
-	session->sessionLock_.unlock();
+	//InterlockedIncrement(&session->ioCount_);
+	//PostQueuedCompletionStatus(iocp_, 0, (ULONG_PTR)session, nullptr);
 
 	return true;
 }
 
-void NetServer_Lock::SchedulerThread(NetServer_Lock* server)
+void NetServer::SchedulerThread(NetServer* server)
 {
 	TickController tickController(1);
 
@@ -108,7 +108,7 @@ void NetServer_Lock::SchedulerThread(NetServer_Lock* server)
 	}
 }
 
-void NetServer_Lock::CheckRecvTimeout()
+void NetServer::CheckRecvTimeout()
 {
 	std::vector<uint64_t> timeoutSessionIds;
 
@@ -124,7 +124,7 @@ void NetServer_Lock::CheckRecvTimeout()
 
 			if (timeDiff > recvTimeoutMs)
 			{
-				count_timeout_++;
+				count_recv_timeout_++;
 				timeoutSessionIds.push_back(session->sessionId_);
 			}
 		}
@@ -136,12 +136,12 @@ void NetServer_Lock::CheckRecvTimeout()
 	}
 }
 
-uint64_t NetServer_Lock::GetSessionId(uint64_t sessionId)
+uint64_t NetServer::GetSessionId(uint64_t sessionId)
 {
 	return sessionId & SESSION_ID_MASK;
 }
 
-int NetServer_Lock::GetSessionIndex(uint64_t sessionId)
+int NetServer::GetSessionIndex(uint64_t sessionId)
 {
 	return static_cast<int>((sessionId & SESSION_INDEX_MASK) >> SESSION_INDEX_SHIFT);
 }

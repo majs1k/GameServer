@@ -48,7 +48,7 @@ bool LoginServer::CS_LOGIN_REQ_LOGIN(uint64_t sessionId, int64_t userId, Session
 	/// 조회 결과 없음
 	if (!query.result->next())
 	{
-		rpc_.SC_LOGIN_RES_LOGIN(sessionId, 0, en_PACKET_CS_LOGIN_RES_LOGIN::dfLOGIN_STATUS_FAIL, email, nickname,
+		proxy_.SC_LOGIN_RES_LOGIN(sessionId, 0, en_PACKET_CS_LOGIN_RES_LOGIN::dfLOGIN_STATUS_FAIL, email, nickname,
 			gameServerIpAddress, gameServerPORT, chatServerIpAddress, chatServerPORT);
 		return true;
 	}
@@ -83,7 +83,7 @@ bool LoginServer::CS_LOGIN_REQ_LOGIN(uint64_t sessionId, int64_t userId, Session
 
 	/// lvalue가 와야함
 	/// 로그인 응답
-	rpc_.SC_LOGIN_RES_LOGIN(sessionId, userId, (unsigned char)en_PACKET_CS_LOGIN_RES_LOGIN::dfLOGIN_STATUS_OK, email, nickname,
+	proxy_.SC_LOGIN_RES_LOGIN(sessionId, userId, (unsigned char)en_PACKET_CS_LOGIN_RES_LOGIN::dfLOGIN_STATUS_OK, email, nickname,
 		gameServerIpAddress, gameServerPORT, chatServerIpAddress, chatServerPORT);
 
 	count_loginWait_--;

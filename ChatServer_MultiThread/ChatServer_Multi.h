@@ -68,7 +68,7 @@ private:
 	bool CS_CHAT_REQ_SECTOR_MOVE(uint64_t sessionId, int64_t playerId, ushort sectorX, ushort sectorY) override;
 	bool CS_CHAT_REQ_HEARTBEAT(uint64_t sessionId) override;
 
-	RpcProxy rpc_;
+	RpcProxy proxy_;
 
 	std::atomic<int> tps_update_ = 0;
 	std::atomic<int> count_dupLogin_ = 0;

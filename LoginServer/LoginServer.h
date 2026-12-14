@@ -1,7 +1,4 @@
 #pragma once
-#pragma comment(lib, "mysqlcppconn.lib")
-#pragma comment(lib, "hiredis.lib")
-
 #include "Network/NetServer.h"
 #include "Database/MySQL.h"
 #include "Database/Redis.h"
@@ -50,7 +47,7 @@ private:
 
 	bool CS_LOGIN_REQ_LOGIN(uint64_t sessionId, int64_t userId, SessionKey& sessionKey) override;
 
-	RpcProxy rpc_;
+	RpcProxy proxy_;
 
 	std::atomic<int> tps_update_ = 0;
 	std::atomic<int> count_loginWait_ = 0;

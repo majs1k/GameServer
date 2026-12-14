@@ -32,7 +32,7 @@ bool MapGroup::OnGroupJoin(uint64_t sessionId)
 
 	sector_[player->sectorY_][player->sectorX_].push_back(player);
 
-	server_->rpc_.SC_CHAT_RES_SECTOR_MOVE(sessionId, player->playerId_, player->sectorX_, player->sectorY_);
+	server_->proxy_.SC_CHAT_RES_SECTOR_MOVE(sessionId, player->playerId_, player->sectorX_, player->sectorY_);
 
 	LOG("CHATSERVER", ELOG::SYSTEM_LEVEL, "chat group join / session=%d / id=%d", player->sessionId_, player->playerId_);
 
@@ -96,7 +96,7 @@ bool MapGroup::CS_CHAT_REQ_SECTOR_MOVE(uint64_t sessionId, int64_t playerId, ush
 	{
 		sector_[player->sectorY_][player->sectorX_].push_back(player);
 
-		server_->rpc_.SC_CHAT_RES_SECTOR_MOVE(sessionId, player->playerId_, player->sectorX_, player->sectorY_);
+		server_->proxy_.SC_CHAT_RES_SECTOR_MOVE(sessionId, player->playerId_, player->sectorX_, player->sectorY_);
 		return true;
 	}
 
@@ -154,7 +154,7 @@ bool MapGroup::CS_CHAT_REQ_CHAT(uint64_t sessionId, int64_t playerId, Chat& chat
 	}
 
 	/// packet ÀçÈ°¿ë
-	server_->rpc_.SC_CHAT_RES_CHAT(sessionIds, player->playerId_, player->email_, player->nickname_, chat);
+	server_->proxy_.SC_CHAT_RES_CHAT(sessionIds, player->playerId_, player->email_, player->nickname_, chat);
 	return true;
 }
 

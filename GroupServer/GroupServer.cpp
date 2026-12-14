@@ -5,7 +5,7 @@
 
 GroupServer::GroupServer()
 {
-	rpc_.owner_ = this;
+	proxy_.owner_ = this;
 	rpcDispatcher_.stub_ = this;
 
 	authGroup_ = new AuthGroup(this);

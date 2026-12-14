@@ -5,7 +5,7 @@
 
 LoginServer::LoginServer()
 {
-	rpc_.owner_ = this;
+	proxy_.owner_ = this;
 	rpcDispatcher_.stub_ = this;
 
 	CreateTable();

@@ -21,12 +21,12 @@
 class Packet;
 
 
-class NetServer_Lock
+class NetServer
 {
 public:
 
-	NetServer_Lock();
-	virtual ~NetServer_Lock();
+	NetServer();
+	virtual ~NetServer();
 
 	bool Start(std::string ip, int port, int sessionMax, int concurrentMax, int workerMax);
 	void Stop();
@@ -65,7 +65,7 @@ private:
 	static unsigned int __stdcall WorkerThread(void* param);
 	void WorkerFunc();
 
-	static void AcceptThread(NetServer_Lock* server);
+	static void AcceptThread(NetServer* server);
 	void AcceptFunc();
 	void CompleteAccept(SOCKET socket);
 
@@ -90,7 +90,7 @@ private:
 	// 클라이언트 세션
 	struct Session
 	{
-		OverlappedEx acceptOverlapped_;
+		//OverlappedEx acceptOverlapped_;
 		SOCKET socket_;
 		uint64_t sessionId_;
 		std::string ip_;
@@ -166,12 +166,16 @@ private:
 	void CompleteSend(Session* session, int numOfBytes);
 	void ReleaseSession(Session* session);
 
+protected:
+
+	RpcDispatcher rpcDispatcher_;
+
 	// ============================================================================
 	// Scheduler
 	// ============================================================================
 private:
 
-	static void SchedulerThread(NetServer_Lock* server);
+	static void SchedulerThread(NetServer* server);
 	virtual void Monitoring() {}
 
 	std::thread schedulerThread_;
@@ -186,6 +190,6 @@ protected:
 	std::atomic<int> tps_send_ = 0;
 	std::atomic<int> count_accept_ = 0;
 	std::atomic<int> count_disconnect_ = 0;
-	std::atomic<int> count_timeout_ = 0;
+	std::atomic<int> count_recv_timeout_ = 0;
 	std::atomic<int> count_worker_ = 0;
 };

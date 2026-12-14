@@ -13,7 +13,7 @@ bool ChatServer_Multi::CS_CHAT_REQ_LOGIN(uint64_t sessionId, int64_t playerId, E
 
 		if (it != sessionIdToPlayer_.end())
 		{
-			rpc_.SC_CHAT_RES_LOGIN(sessionId, dfLOGIN_STATUS_FAIL, playerId);
+			proxy_.SC_CHAT_RES_LOGIN(sessionId, dfLOGIN_STATUS_FAIL, playerId);
 			return true;
 		}
 
@@ -40,7 +40,7 @@ bool ChatServer_Multi::CS_CHAT_REQ_LOGIN(uint64_t sessionId, int64_t playerId, E
 		playerMap_.insert({ player->playerId_ , player });
 	}
 
-	rpc_.SC_CHAT_RES_LOGIN(sessionId, dfLOGIN_STATUS_OK, playerId);
+	proxy_.SC_CHAT_RES_LOGIN(sessionId, dfLOGIN_STATUS_OK, playerId);
 	return true;
 }
 

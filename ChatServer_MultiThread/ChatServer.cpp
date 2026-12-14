@@ -5,7 +5,7 @@
 
 ChatServer_Multi::ChatServer_Multi()
 {
-	rpc_.owner_ = this;
+	proxy_.owner_ = this;
 	rpcDispatcher_.stub_ = this;
 
 	for (int i = 0; i < MAP_GROUP_MAX; i++)

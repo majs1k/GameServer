@@ -27,7 +27,7 @@ bool GameGroup::OnGroupJoin(uint64_t sessionId)
 		playerId = it->second;
 	}
 
-	server_->rpc_.SC_GAME_RES_LOGIN(sessionId, 1, playerId);
+	server_->proxy_.SC_GAME_RES_LOGIN(sessionId, 1, playerId);
 	return true;
 }
 
@@ -45,7 +45,7 @@ bool GameGroup::CS_GAME_REQ_ECHO(uint64_t sessionId, int64_t playerId, int64_t s
 {
 	//PRO("echo");
 
-	server_->rpc_.SC_GAME_RES_ECHO(sessionId, playerId, sendTick);
+	server_->proxy_.SC_GAME_RES_ECHO(sessionId, playerId, sendTick);
 	return true;
 }
 

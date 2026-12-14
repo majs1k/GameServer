@@ -154,7 +154,7 @@ public:
 
 	MonitorNetServer()
 	{
-		rpc_.owner_ = this;
+		proxy_.owner_ = this;
 		rpcDispatcher_.stub_ = this;
 
 		contentsThread_ = std::thread(ContentsThread, this);
@@ -224,11 +224,11 @@ private:
 
 		monitorToolIds_.push_back(sessionId);
 
-		rpc_.SC_MONITOR_RES_TOOL_LOGIN(sessionId, dfMONITOR_TOOL_LOGIN_OK);
+		proxy_.SC_MONITOR_RES_TOOL_LOGIN(sessionId, dfMONITOR_TOOL_LOGIN_OK);
 		return true;
 	}
 
-	RpcProxy rpc_;
+	RpcProxy proxy_;
 
 	// ===================================================================================== //
 	// Contents
@@ -253,11 +253,11 @@ private:
 
 			for (auto& sessionId : monitorToolIds_)
 			{
-				rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_MONITOR_CPU_TOTAL, static_cast<int>(cpuUsage.ProcessorTotal()), t);
-				rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_MONITOR_NONPAGED_MEMORY, static_cast<int>(monitor.NonpagedPoolMB()), t);
-				rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_MONITOR_NETWORK_RECV, static_cast<int>(monitor.NetworkRecvKB()), t);
-				rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_MONITOR_NETWORK_SEND, static_cast<int>(monitor.NetworkSendKB()), t);
-				rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_MONITOR_AVAILABLE_MEMORY, static_cast<int>(monitor.AvailMemoryMB()), t);
+				proxy_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_MONITOR_CPU_TOTAL, static_cast<int>(cpuUsage.ProcessorTotal()), t);
+				proxy_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_MONITOR_NONPAGED_MEMORY, static_cast<int>(monitor.NonpagedPoolMB()), t);
+				proxy_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_MONITOR_NETWORK_RECV, static_cast<int>(monitor.NetworkRecvKB()), t);
+				proxy_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_MONITOR_NETWORK_SEND, static_cast<int>(monitor.NetworkSendKB()), t);
+				proxy_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_MONITOR_AVAILABLE_MEMORY, static_cast<int>(monitor.AvailMemoryMB()), t);
 			}
 
 			//Sleep(1000);
@@ -386,7 +386,7 @@ private:
 
 			for (auto& sessionId : netServer_->monitorToolIds_)
 			{
-				netServer_->rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_LOGIN_SERVER_RUN, MONITOR_DATA_TYPE_LOGIN_SERVER_RUN, TIME_LOGIN_SERVER_RUN);
+				netServer_->proxy_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_LOGIN_SERVER_RUN, MONITOR_DATA_TYPE_LOGIN_SERVER_RUN, TIME_LOGIN_SERVER_RUN);
 			}
 
 			break;
@@ -400,7 +400,7 @@ private:
 
 			for (auto& sessionId : netServer_->monitorToolIds_)
 			{
-				netServer_->rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_LOGIN_SERVER_CPU, MONITOR_DATA_TYPE_LOGIN_SERVER_CPU, TIME_LOGIN_SERVER_CPU);
+				netServer_->proxy_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_LOGIN_SERVER_CPU, MONITOR_DATA_TYPE_LOGIN_SERVER_CPU, TIME_LOGIN_SERVER_CPU);
 			}
 
 			break;
@@ -414,7 +414,7 @@ private:
 
 			for (auto& sessionId : netServer_->monitorToolIds_)
 			{
-				netServer_->rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_LOGIN_SERVER_MEM, MONITOR_DATA_TYPE_LOGIN_SERVER_MEM, TIME_LOGIN_SERVER_MEM);
+				netServer_->proxy_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_LOGIN_SERVER_MEM, MONITOR_DATA_TYPE_LOGIN_SERVER_MEM, TIME_LOGIN_SERVER_MEM);
 			}
 
 			break;
@@ -428,7 +428,7 @@ private:
 
 			for (auto& sessionId : netServer_->monitorToolIds_)
 			{
-				netServer_->rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_LOGIN_SESSION, MONITOR_DATA_TYPE_LOGIN_SESSION, TIME_LOGIN_SESSION);
+				netServer_->proxy_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_LOGIN_SESSION, MONITOR_DATA_TYPE_LOGIN_SESSION, TIME_LOGIN_SESSION);
 			}
 
 			break;
@@ -442,7 +442,7 @@ private:
 
 			for (auto& sessionId : netServer_->monitorToolIds_)
 			{
-				netServer_->rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_LOGIN_AUTH_TPS, MONITOR_DATA_TYPE_LOGIN_AUTH_TPS, TIME_LOGIN_AUTH_TPS);
+				netServer_->proxy_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_LOGIN_AUTH_TPS, MONITOR_DATA_TYPE_LOGIN_AUTH_TPS, TIME_LOGIN_AUTH_TPS);
 			}
 
 			break;
@@ -456,7 +456,7 @@ private:
 
 			for (auto& sessionId : netServer_->monitorToolIds_)
 			{
-				netServer_->rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_LOGIN_PACKET_POOL, MONITOR_DATA_TYPE_LOGIN_PACKET_POOL, TIME_LOGIN_PACKET_POOL);
+				netServer_->proxy_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_LOGIN_PACKET_POOL, MONITOR_DATA_TYPE_LOGIN_PACKET_POOL, TIME_LOGIN_PACKET_POOL);
 			}
 
 			break;
@@ -475,7 +475,7 @@ private:
 
 			for (auto& sessionId : netServer_->monitorToolIds_)
 			{
-				netServer_->rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_CHAT_SERVER_RUN, MONITOR_DATA_TYPE_CHAT_SERVER_RUN, TIME_CHAT_SERVER_RUN);
+				netServer_->proxy_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_CHAT_SERVER_RUN, MONITOR_DATA_TYPE_CHAT_SERVER_RUN, TIME_CHAT_SERVER_RUN);
 			}
 
 			break;
@@ -489,7 +489,7 @@ private:
 
 			for (auto& sessionId : netServer_->monitorToolIds_)
 			{
-				netServer_->rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_CHAT_SERVER_CPU, MONITOR_DATA_TYPE_CHAT_SERVER_CPU, TIME_CHAT_SERVER_CPU);
+				netServer_->proxy_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_CHAT_SERVER_CPU, MONITOR_DATA_TYPE_CHAT_SERVER_CPU, TIME_CHAT_SERVER_CPU);
 			}
 
 			break;
@@ -503,7 +503,7 @@ private:
 
 			for (auto& sessionId : netServer_->monitorToolIds_)
 			{
-				netServer_->rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_CHAT_SERVER_MEM, MONITOR_DATA_TYPE_CHAT_SERVER_MEM, TIME_CHAT_SERVER_MEM);
+				netServer_->proxy_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_CHAT_SERVER_MEM, MONITOR_DATA_TYPE_CHAT_SERVER_MEM, TIME_CHAT_SERVER_MEM);
 			}
 
 			break;
@@ -517,7 +517,7 @@ private:
 
 			for (auto& sessionId : netServer_->monitorToolIds_)
 			{
-				netServer_->rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_CHAT_SESSION, MONITOR_DATA_TYPE_CHAT_SESSION, TIME_CHAT_SESSION);
+				netServer_->proxy_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_CHAT_SESSION, MONITOR_DATA_TYPE_CHAT_SESSION, TIME_CHAT_SESSION);
 			}
 
 			break;
@@ -531,7 +531,7 @@ private:
 
 			for (auto& sessionId : netServer_->monitorToolIds_)
 			{
-				netServer_->rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_CHAT_PLAYER, MONITOR_DATA_TYPE_CHAT_PLAYER, TIME_CHAT_PLAYER);
+				netServer_->proxy_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_CHAT_PLAYER, MONITOR_DATA_TYPE_CHAT_PLAYER, TIME_CHAT_PLAYER);
 			}
 
 			break;
@@ -545,7 +545,7 @@ private:
 
 			for (auto& sessionId : netServer_->monitorToolIds_)
 			{
-				netServer_->rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_CHAT_UPDATE_TPS, MONITOR_DATA_TYPE_CHAT_UPDATE_TPS, TIME_CHAT_UPDATE_TPS);
+				netServer_->proxy_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_CHAT_UPDATE_TPS, MONITOR_DATA_TYPE_CHAT_UPDATE_TPS, TIME_CHAT_UPDATE_TPS);
 			}
 
 			break;
@@ -559,7 +559,7 @@ private:
 
 			for (auto& sessionId : netServer_->monitorToolIds_)
 			{
-				netServer_->rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_CHAT_PACKET_POOL, MONITOR_DATA_TYPE_CHAT_PACKET_POOL, TIME_CHAT_PACKET_POOL);
+				netServer_->proxy_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_CHAT_PACKET_POOL, MONITOR_DATA_TYPE_CHAT_PACKET_POOL, TIME_CHAT_PACKET_POOL);
 			}
 
 			break;
@@ -573,7 +573,7 @@ private:
 
 			for (auto& sessionId : netServer_->monitorToolIds_)
 			{
-				netServer_->rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_CHAT_UPDATEMSG_POOL, MONITOR_DATA_TYPE_CHAT_UPDATEMSG_POOL, TIME_CHAT_UPDATEMSG_POOL);
+				netServer_->proxy_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_CHAT_UPDATEMSG_POOL, MONITOR_DATA_TYPE_CHAT_UPDATEMSG_POOL, TIME_CHAT_UPDATEMSG_POOL);
 			}
 
 			break;
@@ -592,7 +592,7 @@ private:
 
 			for (auto& sessionId : netServer_->monitorToolIds_)
 			{
-				netServer_->rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_GAME_SERVER_RUN, MONITOR_DATA_TYPE_GAME_SERVER_RUN, TIME_GAME_SERVER_RUN);
+				netServer_->proxy_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_GAME_SERVER_RUN, MONITOR_DATA_TYPE_GAME_SERVER_RUN, TIME_GAME_SERVER_RUN);
 			}
 
 			break;
@@ -606,7 +606,7 @@ private:
 
 			for (auto& sessionId : netServer_->monitorToolIds_)
 			{
-				netServer_->rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_GAME_SERVER_CPU, MONITOR_DATA_TYPE_GAME_SERVER_CPU, TIME_GAME_SERVER_CPU);
+				netServer_->proxy_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_GAME_SERVER_CPU, MONITOR_DATA_TYPE_GAME_SERVER_CPU, TIME_GAME_SERVER_CPU);
 			}
 
 			break;
@@ -620,7 +620,7 @@ private:
 
 			for (auto& sessionId : netServer_->monitorToolIds_)
 			{
-				netServer_->rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_GAME_SERVER_MEM, MONITOR_DATA_TYPE_GAME_SERVER_MEM, TIME_GAME_SERVER_MEM);
+				netServer_->proxy_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_GAME_SERVER_MEM, MONITOR_DATA_TYPE_GAME_SERVER_MEM, TIME_GAME_SERVER_MEM);
 			}
 
 			break;
@@ -634,7 +634,7 @@ private:
 
 			for (auto& sessionId : netServer_->monitorToolIds_)
 			{
-				netServer_->rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_GAME_SESSION, MONITOR_DATA_TYPE_GAME_SESSION, TIME_GAME_SESSION);
+				netServer_->proxy_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_GAME_SESSION, MONITOR_DATA_TYPE_GAME_SESSION, TIME_GAME_SESSION);
 			}
 
 			break;
@@ -648,7 +648,7 @@ private:
 
 			for (auto& sessionId : netServer_->monitorToolIds_)
 			{
-				netServer_->rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_GAME_AUTH_PLAYER, MONITOR_DATA_TYPE_GAME_AUTH_PLAYER, TIME_GAME_AUTH_PLAYER);
+				netServer_->proxy_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_GAME_AUTH_PLAYER, MONITOR_DATA_TYPE_GAME_AUTH_PLAYER, TIME_GAME_AUTH_PLAYER);
 			}
 
 			break;
@@ -662,7 +662,7 @@ private:
 
 			for (auto& sessionId : netServer_->monitorToolIds_)
 			{
-				netServer_->rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_GAME_GAME_PLAYER, MONITOR_DATA_TYPE_GAME_GAME_PLAYER, TIME_GAME_GAME_PLAYER);
+				netServer_->proxy_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_GAME_GAME_PLAYER, MONITOR_DATA_TYPE_GAME_GAME_PLAYER, TIME_GAME_GAME_PLAYER);
 			}
 
 			break;
@@ -676,7 +676,7 @@ private:
 
 			for (auto& sessionId : netServer_->monitorToolIds_)
 			{
-				netServer_->rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_GAME_ACCEPT_TPS, MONITOR_DATA_TYPE_GAME_ACCEPT_TPS, TIME_GAME_ACCEPT_TPS);
+				netServer_->proxy_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_GAME_ACCEPT_TPS, MONITOR_DATA_TYPE_GAME_ACCEPT_TPS, TIME_GAME_ACCEPT_TPS);
 			}
 
 			break;
@@ -690,7 +690,7 @@ private:
 
 			for (auto& sessionId : netServer_->monitorToolIds_)
 			{
-				netServer_->rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_GAME_PACKET_RECV_TPS, MONITOR_DATA_TYPE_GAME_PACKET_RECV_TPS, TIME_GAME_PACKET_RECV_TPS);
+				netServer_->proxy_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_GAME_PACKET_RECV_TPS, MONITOR_DATA_TYPE_GAME_PACKET_RECV_TPS, TIME_GAME_PACKET_RECV_TPS);
 			}
 
 			break;
@@ -704,7 +704,7 @@ private:
 
 			for (auto& sessionId : netServer_->monitorToolIds_)
 			{
-				netServer_->rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_GAME_PACKET_SEND_TPS, MONITOR_DATA_TYPE_GAME_PACKET_SEND_TPS, TIME_GAME_PACKET_SEND_TPS);
+				netServer_->proxy_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_GAME_PACKET_SEND_TPS, MONITOR_DATA_TYPE_GAME_PACKET_SEND_TPS, TIME_GAME_PACKET_SEND_TPS);
 			}
 
 			break;
@@ -718,7 +718,7 @@ private:
 
 			for (auto& sessionId : netServer_->monitorToolIds_)
 			{
-				netServer_->rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_GAME_DB_WRITE_TPS, MONITOR_DATA_TYPE_GAME_DB_WRITE_TPS, TIME_GAME_DB_WRITE_TPS);
+				netServer_->proxy_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_GAME_DB_WRITE_TPS, MONITOR_DATA_TYPE_GAME_DB_WRITE_TPS, TIME_GAME_DB_WRITE_TPS);
 			}
 
 			break;
@@ -732,7 +732,7 @@ private:
 
 			for (auto& sessionId : netServer_->monitorToolIds_)
 			{
-				netServer_->rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_GAME_DB_WRITE_MSG, MONITOR_DATA_TYPE_GAME_DB_WRITE_MSG, TIME_GAME_DB_WRITE_MSG);
+				netServer_->proxy_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_GAME_DB_WRITE_MSG, MONITOR_DATA_TYPE_GAME_DB_WRITE_MSG, TIME_GAME_DB_WRITE_MSG);
 			}
 
 			break;
@@ -746,7 +746,7 @@ private:
 
 			for (auto& sessionId : netServer_->monitorToolIds_)
 			{
-				netServer_->rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_GAME_AUTH_THREAD_FPS, MONITOR_DATA_TYPE_GAME_AUTH_THREAD_FPS, TIME_GAME_AUTH_THREAD_FPS);
+				netServer_->proxy_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_GAME_AUTH_THREAD_FPS, MONITOR_DATA_TYPE_GAME_AUTH_THREAD_FPS, TIME_GAME_AUTH_THREAD_FPS);
 			}
 
 			break;
@@ -760,7 +760,7 @@ private:
 
 			for (auto& sessionId : netServer_->monitorToolIds_)
 			{
-				netServer_->rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_GAME_GAME_THREAD_FPS, MONITOR_DATA_TYPE_GAME_GAME_THREAD_FPS, TIME_GAME_GAME_THREAD_FPS);
+				netServer_->proxy_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_GAME_GAME_THREAD_FPS, MONITOR_DATA_TYPE_GAME_GAME_THREAD_FPS, TIME_GAME_GAME_THREAD_FPS);
 			}
 
 			break;
@@ -774,7 +774,7 @@ private:
 
 			for (auto& sessionId : netServer_->monitorToolIds_)
 			{
-				netServer_->rpc_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_GAME_PACKET_POOL, MONITOR_DATA_TYPE_GAME_PACKET_POOL, TIME_GAME_PACKET_POOL);
+				netServer_->proxy_.SC_MONITOR_RES_TOOL_UPDATE(sessionId, 0, dfMONITOR_DATA_TYPE_GAME_PACKET_POOL, MONITOR_DATA_TYPE_GAME_PACKET_POOL, TIME_GAME_PACKET_POOL);
 			}
 
 			break;

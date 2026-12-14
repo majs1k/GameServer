@@ -201,7 +201,10 @@
     <ClInclude Include="Network\LanServer.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="Network\NetServer_Lock.h">
+    <ClInclude Include="Network\Lock\NetServer_Lock.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Network_Lock\NetServer_Lock.h">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>
@@ -233,19 +236,28 @@
     <ClCompile Include="Network\LanServer_2.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="Network\NetServer_Lock_1.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="Network\NetServer_Lock_2.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="Network\NetServer_Lock_3.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
     <ClCompile Include="Network\NetServer_Group.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="Utils\TickController.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Network\Lock\NetServer_Lock_1.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Network\Lock\NetServer_Lock_2.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Network\Lock\NetServer_Lock_3.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Network_Lock\NetServer_Lock_1.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Network_Lock\NetServer_Lock_2.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Network_Lock\NetServer_Lock_3.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>

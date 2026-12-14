@@ -1,7 +1,4 @@
 #pragma once
-#pragma comment(lib, "mysqlcppconn.lib")
-#pragma comment(lib, "hiredis.lib")
-
 #include <list>
 #include <unordered_map>
 
@@ -63,7 +60,7 @@ private:
 	// ===================================================================================== //
 private:
 
-	RpcProxy rpc_;
+	RpcProxy proxy_;
 
 	std::atomic<int> tps_update_ = 0;
 	std::atomic<int> count_dupLogin_ = 0;

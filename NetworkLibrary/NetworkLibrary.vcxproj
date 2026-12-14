@@ -137,8 +137,8 @@
     <ClInclude Include="Database\Redis.h" />
     <ClInclude Include="Network\LanClient.h" />
     <ClInclude Include="Network\LanServer.h" />
-    <ClInclude Include="Network\NetServer_Lock.h" />
     <ClInclude Include="Network\NetServer.h" />
+    <ClInclude Include="Network_Lock\NetServer_Lock.h" />
     <ClInclude Include="Utils\CommonUtility.h" />
     <ClInclude Include="Utils\Config.h" />
     <ClInclude Include="Utils\CrashDump.h" />
@@ -204,13 +204,13 @@
     <ClCompile Include="Network\LanServer_1.cpp" />
     <ClCompile Include="Network\LanServer_2.cpp" />
     <ClCompile Include="Network\LanServer_3.cpp" />
-    <ClCompile Include="Network\NetServer_Lock_1.cpp" />
-    <ClCompile Include="Network\NetServer_Lock_2.cpp" />
-    <ClCompile Include="Network\NetServer_Lock_3.cpp" />
     <ClCompile Include="Network\NetServer_3.cpp" />
     <ClCompile Include="Network\NetServer_2.cpp" />
     <ClCompile Include="Network\NetServer_1.cpp" />
     <ClCompile Include="Network\NetServer_Group.cpp" />
+    <ClCompile Include="Network_Lock\NetServer_Lock_1.cpp" />
+    <ClCompile Include="Network_Lock\NetServer_Lock_2.cpp" />
+    <ClCompile Include="Network_Lock\NetServer_Lock_3.cpp" />
     <ClCompile Include="Utils\TickController.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
