@@ -12,7 +12,7 @@
 #include <Windows.h>
 
 
-NetServer::Session::Session()
+NetServer_Lock::Session::Session()
 {
 	//acceptOverlapped_.type_ = IO_TYPE::ACCEPT;
 	sendOverlapped_.type_ = IO_TYPE::SEND;
@@ -21,12 +21,12 @@ NetServer::Session::Session()
 	//recvPacket_ = packetPool_.Alloc();
 }
 
-NetServer::Session::~Session()
+NetServer_Lock::Session::~Session()
 {
 	//packetPool_.Free(recvPacket_);
 }
 
-void NetServer::Session::Initialize(uint64_t sessionId, std::string& ip, int port)
+void NetServer_Lock::Session::Initialize(uint64_t sessionId, std::string& ip, int port)
 {
 	//socket_ = socket;
 	sessionId_ = sessionId;
@@ -44,7 +44,7 @@ void NetServer::Session::Initialize(uint64_t sessionId, std::string& ip, int por
 	//recvPacket_ = packet;
 }
 
-void NetServer::Session::Clear()
+void NetServer_Lock::Session::Clear()
 {
 	while (1)
 	{
@@ -71,7 +71,7 @@ void NetServer::Session::Clear()
 	}
 }
 
-NetServer::NetServer()
+NetServer_Lock::NetServer_Lock()
 {
 	WSADATA wsa;
 
@@ -81,12 +81,12 @@ NetServer::NetServer()
 	}
 }
 
-NetServer::~NetServer()
+NetServer_Lock::~NetServer_Lock()
 {
 	WSACleanup();
 }
 
-bool NetServer::Start(std::string ip, int port, int sessionMax, int concurrentMax, int workerMax)
+bool NetServer_Lock::Start(std::string ip, int port, int sessionMax, int concurrentMax, int workerMax)
 {
 	serverIp_ = ip;
 	serverPort_ = port;
@@ -203,7 +203,7 @@ bool NetServer::Start(std::string ip, int port, int sessionMax, int concurrentMa
 	return true;
 }
 
-void NetServer::Stop()
+void NetServer_Lock::Stop()
 {
 	// accept thread Á¾·á
 	closesocket(listenSocket_);
@@ -236,12 +236,12 @@ void NetServer::Stop()
 	LOG("NETWORK", ELOG::SYSTEM_LEVEL, "server stop");
 }
 
-void NetServer::AcceptThread(NetServer* server)
+void NetServer_Lock::AcceptThread(NetServer_Lock* server)
 {
 	server->AcceptFunc();
 }
 
-void NetServer::AcceptFunc()
+void NetServer_Lock::AcceptFunc()
 {
 	while (1)
 	{
@@ -262,7 +262,7 @@ void NetServer::AcceptFunc()
 	}
 }
 
-void NetServer::CompleteAccept(SOCKET socket)
+void NetServer_Lock::CompleteAccept(SOCKET socket)
 {
 	tps_accept_++;
 	count_accept_++;
@@ -302,16 +302,17 @@ void NetServer::CompleteAccept(SOCKET socket)
 	}
 
 	//LOG("NETWORK", ELOG::SYSTEM_LEVEL, "session create / id=0x%016llx / ip=%s / port=%d", session->sessionId_, ip.c_str(), port);
-	LOG("NETWORK", ELOG::SYSTEM_LEVEL, "session create / id=0x%016llx / socket=%d", session->sessionId_, socket);
+	//LOG("NETWORK", ELOG::SYSTEM_LEVEL, "session create / id=0x%016llx / socket=%d", session->sessionId_, socket);
 
 	CreateIoCompletionPort((HANDLE)socket, iocp_, (ULONG_PTR)session, 0);
 	sessionCount_++;
 
 	OnAccept(session->sessionId_);
+
 	RecvPost(session);
 }
 
-//void NetServer::AcceptPost(Session* session)
+//void NetServer_Lock::AcceptPost(Session* session)
 //{
 //	ZeroMemory(&session->acceptOverlapped_.overlapped_, sizeof(WSAOVERLAPPED));
 //
@@ -336,7 +337,7 @@ void NetServer::CompleteAccept(SOCKET socket)
 //	}
 //}
 //
-//void NetServer::CompleteAccept(Session* session)
+//void NetServer_Lock::CompleteAccept(Session* session)
 //{
 //	tps_accept_++;
 //	count_accept_++;
@@ -372,14 +373,14 @@ void NetServer::CompleteAccept(SOCKET socket)
 //	RecvPost(session);
 //}
 
-unsigned int __stdcall NetServer::WorkerThread(void* param)
+unsigned int __stdcall NetServer_Lock::WorkerThread(void* param)
 {
-	NetServer* server = (NetServer*)param;
+	NetServer_Lock* server = (NetServer_Lock*)param;
 	server->WorkerFunc();
 	return 0;
 }
 
-void NetServer::WorkerFunc()
+void NetServer_Lock::WorkerFunc()
 {
 	DWORD numOfBytes;
 	Session* session;

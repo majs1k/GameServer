@@ -12,6 +12,7 @@
 // -------------------------------------------------------------------
 #pragma once
 #include <iostream>
+#include <mutex>
 
 
 class RingBuffer
@@ -200,10 +201,21 @@ public:
 		return size;
 	}
 
+	void Lock()
+	{
+		lock_.lock();
+	}
+
+	void Unlock()
+	{
+		lock_.unlock();
+	}
+
 private:
 
 	char* buffer_;
 	int capacity_;
 	int writePos_;
 	int readPos_;
+	std::mutex lock_;
 };

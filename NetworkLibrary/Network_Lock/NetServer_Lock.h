@@ -15,18 +15,18 @@
 #include "../Rpc/RpcDispatcher.h"
 
 // HACK: 헤더 변경시 수정
-#define NETSERVER_SEND_SIZE				1000
-#define NETSERVER_RECV_SIZE				2000
+#define NetServer_Lock_SEND_SIZE				1000
+#define NetServer_Lock_RECV_SIZE				2000
 
 class Packet;
 
 
-class NetServer
+class NetServer_Lock
 {
 public:
 
-	NetServer();
-	virtual ~NetServer();
+	NetServer_Lock();
+	virtual ~NetServer_Lock();
 
 	bool Start(std::string ip, int port, int sessionMax, int concurrentMax, int workerMax);
 	void Stop();
@@ -65,7 +65,7 @@ private:
 	static unsigned int __stdcall WorkerThread(void* param);
 	void WorkerFunc();
 
-	static void AcceptThread(NetServer* server);
+	static void AcceptThread(NetServer_Lock* server);
 	void AcceptFunc();
 	void CompleteAccept(SOCKET socket);
 
@@ -101,7 +101,7 @@ private:
 		std::queue<Packet*> sendQueue_;
 		std::queue<Packet*> sendPostQueue_;
 
-		RingBuffer recvQueue_{ NETSERVER_RECV_SIZE };
+		RingBuffer recvQueue_{ NetServer_Lock_RECV_SIZE };
 		//Packet* recvPacket_;
 
 		OverlappedEx sendOverlapped_;
@@ -175,7 +175,7 @@ protected:
 	// ============================================================================
 private:
 
-	static void SchedulerThread(NetServer* server);
+	static void SchedulerThread(NetServer_Lock* server);
 	virtual void Monitoring() {}
 
 	std::thread schedulerThread_;

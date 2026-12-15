@@ -77,8 +77,6 @@ void NetServer::GroupFunc(Group* group)
 
 	while (!shutdown_)
 	{
-		//PRO("Func");
-
 		for (auto& session : sessions_)
 		{
 			if (session->group_ != group)
@@ -100,18 +98,17 @@ void NetServer::ProcessGroupMessageQueue(Session* session, Group* group)
 
 	while (1)
 	{
-		//PRO("M");
-
-		// 세션의 그룹 변화를 감지하고 리턴
+		/// 세션의 그룹 변화를 감지하고 리턴
 		if (group != session->group_)
 			return;
 
-		//PRO_BEGIN("M Deq");
+		//PRO_BEGIN("Dequeue");
 
+		/// 한꺼번에 꺼낸다는 불가능. 언제 그룹이 바뀔지 몰라서.
 		GroupMessage* message;
 		bool ret = session->messageQueue_.Dequeue(message);
 
-		//PRO_END("M Deq");
+		//PRO_END("Dequeue");
 
 		if (ret == false)
 			break;
@@ -122,7 +119,14 @@ void NetServer::ProcessGroupMessageQueue(Session* session, Group* group)
 
 		group->tps_update_++;
 
+		//PRO_BEGIN("Process");
+
 		ProcessGroupPacket(session, packet, protocol, type, group);
+
+		//PRO_END("Process");
+
+
+		//PRO_BEGIN("Free");
 
 		if (packet != nullptr)
 		{
@@ -130,18 +134,20 @@ void NetServer::ProcessGroupMessageQueue(Session* session, Group* group)
 		}
 
 		groupMessagePool_.Free(message);
+
+		//PRO_END("Free");
 	}
 }
 
 void NetServer::ProcessGroupPacket(Session* session, Packet* packet, unsigned short protocol, unsigned short type, Group* group)
 {
-	//PRO("P");
-
 	bool success = true;
 
 	switch (protocol)
 	{
 	case GROUP_NETWORK_PACKET:
+
+		count_session_message_--;
 
 		success = group->groupDispatcher_.DispatchPacket(session->sessionId_, packet, type);
 		break;

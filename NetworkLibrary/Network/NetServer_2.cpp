@@ -44,6 +44,7 @@ bool NetServer::Disconnect(uint64_t sessionId)
 	//}
 
 	//LOG("NETWORK", ELOG::ERROR_LEVEL, "Disconnect() id=0x%016llx / iocount=%d", session->sessionId_, session->ioCount_);
+	
 	// 세션 보장용 카운트 감소
 	ReleaseSession(session);
 	return true;
@@ -94,11 +95,18 @@ bool NetServer::SendPacket(uint64_t sessionId, Packet* packet)
 		return false;
 	}
 
-	/// char* 링버퍼 용도
-	//session->sendQueue_.Enqueue(packet->GetBufferPtr(), packet->TotalUseSize());
-	//delete packet;
+	/// char* 링버퍼
+	//session->sendQueue_.Lock();
 
-	/// Packet* 링버퍼 용도
+	//session->sendQueue_.Enqueue(packet->GetHeaderPtr(), packet->GetHeaderSize() + packet->UseSize());
+
+	//session->sendQueue_.writeCount_ += packet->GetHeaderSize() + packet->UseSize();
+
+	//session->sendQueue_.Unlock();
+
+	//packet->Free();
+
+	/// Packet* 큐
 	packet->AddRef();
 	session->sendQueue_.Enqueue(packet);
 
@@ -108,10 +116,11 @@ bool NetServer::SendPacket(uint64_t sessionId, Packet* packet)
 
 	//SendPost(session);
 
-	//PRO_BEGIN("SEND");
-	InterlockedIncrement(&session->ioCount_);
-	PostQueuedCompletionStatus(iocp_, 0, (ULONG_PTR)session, nullptr);
-	//PRO_END("SEND");
+	if (session->sendPending_ == 0)
+	{
+		InterlockedIncrement(&session->ioCount_);
+		PostQueuedCompletionStatus(iocp_, 0, (ULONG_PTR)session, nullptr);
+	}
 
 	// 세션 보장용 카운트 감소
 	ReleaseSession(session);

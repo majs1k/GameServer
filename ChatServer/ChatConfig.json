@@ -2,8 +2,8 @@
   "IP": "0.0.0.0",
   "PORT": 12001,
   "SESSION_MAX": 20000,
-  "CONCURRENT_MAX": 1,
-  "WORKER_MAX": 1,
+  "CONCURRENT_MAX": 8,
+  "WORKER_MAX": 16,
 
   "PACKET_CODE": 119,
   "PACKET_KEY": 50,

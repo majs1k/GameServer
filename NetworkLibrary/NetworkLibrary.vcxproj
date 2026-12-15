@@ -195,6 +195,7 @@
     <ClInclude Include="Utils\rapidjson\writer.h" />
     <ClInclude Include="Utils\RingBuffer.h" />
     <ClInclude Include="Utils\Singleton.h" />
+    <ClInclude Include="Utils\SPSCQueue.h" />
     <ClInclude Include="Utils\TickController.h" />
   </ItemGroup>
   <ItemGroup>

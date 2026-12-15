@@ -67,6 +67,9 @@ void NetServer::CompleteRecv(Session* session, int numOfBytes)
 {
 	session->lastRecvTime_ = GetTickCount64();
 
+	/// 디버깅용
+	//int cc = session->ioCount_;
+
 	session->recvQueue_.MoveRear(numOfBytes);
 
 	if (session->recvQueue_.IsFull())
@@ -75,6 +78,8 @@ void NetServer::CompleteRecv(Session* session, int numOfBytes)
 		ReleaseSession(session);
 		return;
 	}
+
+	int cnt = 0;
 
 	while (1)
 	{
@@ -131,6 +136,7 @@ void NetServer::CompleteRecv(Session* session, int numOfBytes)
 		}
 
 		tps_recv_++;
+		cnt++;
 
 		/// rpc x group o
 		if (session->group_)
@@ -141,7 +147,13 @@ void NetServer::CompleteRecv(Session* session, int numOfBytes)
 			GroupMessage* message = groupMessagePool_.Alloc();
 			message->Initialize(packet, GROUP_NETWORK_PACKET, type);
 
+			//PRO_BEGIN("Enqueue");
+
 			session->messageQueue_.Enqueue(message);
+
+			//PRO_END("Enqueue");
+
+			count_session_message_++;
 		}
 		/// rpc x group x
 		else
@@ -167,6 +179,8 @@ void NetServer::CompleteRecv(Session* session, int numOfBytes)
 
 		//packet->Free();
 	}
+
+	//LOG("NETWORK", ELOG::SYSTEM_LEVEL, "CompleteRecv() id=0x%016llx / size = %d", session->sessionId_, cnt);
 
 	int c = InterlockedIncrement(&session->ioCount_);
 
@@ -404,6 +418,7 @@ void NetServer::CompleteRecv(Session* session, int numOfBytes)
 //	ReleaseSession(session);
 //}
 
+/// Packet*
 
 #define MAX_WSABUF 100
 
@@ -414,7 +429,6 @@ void NetServer::SendPost(Session* session)
 
 	ZeroMemory(&session->sendOverlapped_.overlapped_, sizeof(WSAOVERLAPPED));
 
-	//int count = min(session->sendQueue_.UseSize(), MAX_WSABUF);
 	int count = min(session->sendQueue_.Size(), MAX_WSABUF);
 
 	//LOG("NETWORK", ELOG::SYSTEM_LEVEL, "SendPost() id=0x%016llx / size = %d", session->sessionId_, session->sendQueue_.Size());
@@ -503,6 +517,91 @@ void NetServer::CompleteSend(Session* session, int numOfBytes)
 	ReleaseSession(session);
 }
 
+
+//void NetServer::SendPost(Session* session)
+//{
+//	if (InterlockedExchange(&session->sendPending_, 1) == 1)
+//		return;
+//
+//	ZeroMemory(&session->sendOverlapped_.overlapped_, sizeof(WSAOVERLAPPED));
+//
+//	WSABUF wsaBuf[2];
+//
+//	session->sendQueue_.Lock();
+//
+//	DWORD directSize = session->sendQueue_.DirectDequeueSize();
+//	DWORD useSize = session->sendQueue_.UseSize();
+//
+//	wsaBuf[0].buf = session->sendQueue_.GetFrontBufferPtr();
+//	wsaBuf[0].len = min(directSize, useSize);
+//
+//	DWORD bufferCount = 1;
+//
+//	if (useSize > directSize)
+//	{
+//		wsaBuf[1].buf = session->sendQueue_.GetBufferPtr();
+//		wsaBuf[1].len = useSize - directSize;
+//		bufferCount = 2;
+//	}
+//
+//	session->sendQueue_.Unlock();
+//
+//	InterlockedIncrement(&session->ioCount_);
+//
+//	int retval = WSASend(session->socket_, wsaBuf, bufferCount, nullptr, 0, (WSAOVERLAPPED*)&session->sendOverlapped_, nullptr);
+//
+//	if (retval == SOCKET_ERROR)
+//	{
+//		int error = WSAGetLastError();
+//
+//		if (error == ERROR_IO_PENDING)
+//			return;
+//
+//		// 10022 shutdown 시 알수 없는 이유로 매우 적은 확률로 이 에러가 발생
+//		if (error == WSAECONNRESET || error == WSAESHUTDOWN || error == WSAECONNABORTED || error == WSAEINVAL)
+//		{
+//			ReleaseSession(session);
+//			return;
+//		}
+//
+//		// 10038 내가 연결을 끊었을때 (closesocket)
+//		// 세션 정리때 소켓을 닫는 구조라 이 에러가 정상적인 상황에선 불가능
+//		if (error == WSAENOTSOCK)
+//		{
+//			__debugbreak();
+//			ReleaseSession(session);
+//			return;
+//		}
+//
+//		LOG("NETWORK", ELOG::ERROR_LEVEL, "WSASend() error=%d / id=0x%016llx", error, session->sessionId_);
+//		__debugbreak();
+//		ReleaseSession(session);
+//		return;
+//	}
+//}
+//
+//void NetServer::CompleteSend(Session* session, int numOfBytes)
+//{
+//	session->sendQueue_.Lock();
+//
+//	session->sendQueue_.MoveFront(numOfBytes);
+//
+//	InterlockedExchange(&session->sendPending_, 0);
+//
+//	int size = session->sendQueue_.UseSize();
+//
+//	session->sendQueue_.readCount_ += numOfBytes;
+//
+//	session->sendQueue_.Unlock();
+//
+//	if (size > 0)
+//	{
+//		SendPost(session);
+//	}
+//
+//	ReleaseSession(session);
+//}
+
 void NetServer::ReleaseSession(Session* session)
 {
 	int c = InterlockedDecrement(&session->ioCount_);
@@ -526,7 +625,7 @@ void NetServer::ReleaseSession(Session* session)
 		//	debuggingMap_.erase(it);
 		//}
 
-		LOG("NETWORK", ELOG::SYSTEM_LEVEL, "session release / id=0x%016llx", session->sessionId_);
+		//LOG("NETWORK", ELOG::SYSTEM_LEVEL, "session release / id=0x%016llx", session->sessionId_);
 
 		/// accept 스레드 사용 시
 		closesocket(session->socket_);

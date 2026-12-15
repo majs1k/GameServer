@@ -132,6 +132,16 @@
       <Project>{61010835-6b4a-49b1-95e9-b4fdf1a96194}</Project>
     </ProjectReference>
   </ItemGroup>
+  <ItemGroup>
+    <None Include="TestConfig.json" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="TestServer.cpp" />
+    <ClCompile Include="TestServerMain.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="TestServer.h" />
+  </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>

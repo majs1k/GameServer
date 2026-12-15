@@ -6,7 +6,7 @@
 #include <Windows.h>
 
 
-bool NetServer::Disconnect(uint64_t sessionId)
+bool NetServer_Lock::Disconnect(uint64_t sessionId)
 {
 	Session* session;
 
@@ -23,14 +23,16 @@ bool NetServer::Disconnect(uint64_t sessionId)
 		session->sessionLock_.lock();
 	}
 
+	//LOG("NETWORK", ELOG::SYSTEM_LEVEL, "Disconnect() / id=0x%016llx / socket=%d", sessionId, session->socket_);
+
 	count_disconnect_++;
 	closesocket(session->socket_);
-	
+
 	session->sessionLock_.unlock();
 	return true;
 }
 
-bool NetServer::SendPacket(uint64_t sessionId, Packet* packet)
+bool NetServer_Lock::SendPacket(uint64_t sessionId, Packet* packet)
 {
 	if (packet == nullptr)
 		__debugbreak();
@@ -44,7 +46,7 @@ bool NetServer::SendPacket(uint64_t sessionId, Packet* packet)
 
 		if (it == sessionMap_.end())
 			return false;
-		
+
 		session = it->second;
 
 		session->sessionLock_.lock();
@@ -57,7 +59,7 @@ bool NetServer::SendPacket(uint64_t sessionId, Packet* packet)
 		packet->Encoding();
 	}
 
-	if (session->sendQueue_.size() >= NETSERVER_SEND_SIZE)
+	if (session->sendQueue_.size() >= NetServer_Lock_SEND_SIZE)
 	{
 		session->sessionLock_.unlock();
 
@@ -66,27 +68,31 @@ bool NetServer::SendPacket(uint64_t sessionId, Packet* packet)
 		return false;
 	}
 
-	/// char* 링버퍼 용도
+	/// char* 링버퍼
 	//session->sendQueue_.Enqueue(packet->GetBufferPtr(), packet->TotalUseSize());
 	//delete packet;
 
-	/// Packet* 링버퍼 용도
+	/// Packet* 큐
 	packet->AddRef();
 	session->sendQueue_.push(packet);
 
-	session->sessionLock_.unlock();
-
 	tps_send_++;
 
+	/// 얘 호출전 iocount가 0이 가능할까? -> ㅇㅇ
 	SendPost(session);
+
+	/// 세션 삭제를 보호하기 위해 전체를 락을 물고 있을수밖에 없음
+	session->sessionLock_.unlock();
 
 	//InterlockedIncrement(&session->ioCount_);
 	//PostQueuedCompletionStatus(iocp_, 0, (ULONG_PTR)session, nullptr);
 
+	//session->sessionLock_.unlock();
+
 	return true;
 }
 
-void NetServer::SchedulerThread(NetServer* server)
+void NetServer_Lock::SchedulerThread(NetServer_Lock* server)
 {
 	TickController tickController(1);
 
@@ -108,7 +114,7 @@ void NetServer::SchedulerThread(NetServer* server)
 	}
 }
 
-void NetServer::CheckRecvTimeout()
+void NetServer_Lock::CheckRecvTimeout()
 {
 	std::vector<uint64_t> timeoutSessionIds;
 
@@ -136,12 +142,12 @@ void NetServer::CheckRecvTimeout()
 	}
 }
 
-uint64_t NetServer::GetSessionId(uint64_t sessionId)
+uint64_t NetServer_Lock::GetSessionId(uint64_t sessionId)
 {
 	return sessionId & SESSION_ID_MASK;
 }
 
-int NetServer::GetSessionIndex(uint64_t sessionId)
+int NetServer_Lock::GetSessionIndex(uint64_t sessionId)
 {
 	return static_cast<int>((sessionId & SESSION_INDEX_MASK) >> SESSION_INDEX_SHIFT);
 }

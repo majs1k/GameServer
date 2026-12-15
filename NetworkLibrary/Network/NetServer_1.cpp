@@ -38,6 +38,7 @@ void NetServer::Session::Initialize(uint64_t sessionId, std::string& ip, int por
 	ioCount_ = 1;
 	sendPending_ = false;
 
+	//sendQueue_.Clear();
 	recvQueue_.Clear();
 	disconnectFlag_ = 0;
 

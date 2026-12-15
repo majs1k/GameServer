@@ -50,7 +50,6 @@ void TestServer::OnRecv(uint64_t sessionId, Packet* packet)
 
 	/// 로직 스레드에서 패킷 처리
 	//Message* message = messagePool_.Alloc();
-	////Message* message = new Message();
 
 	//message->Initialize(sessionId, packet, 0);
 
@@ -94,14 +93,10 @@ void TestServer::ProcessMessageQueue()
 	}
 }
 
-int test = 0;
-
 bool TestServer::PacketProc(uint64_t sessionId, Packet* packet)
 {
 	uint64_t data;
 	*packet >> data;
-
-	test = data;
 
 	if (packet->IsError())
 		return false;
@@ -124,18 +119,20 @@ void TestServer::Monitoring()
 	int tps_recv = tps_recv_.exchange(0);
 	int tps_send = tps_send_.exchange(0);
 
-	printf("=========================\n");
-	printf("=========================\n\n");
+	printf("---------------------------\n");
+	printf("         TEST SERVER\n");
+	printf("---------------------------\n");
 
-	printf("Session	   : %d\n\n", sessionCount_.load());
+	printf("%14s : %10d\n", "Session", sessionCount_.load());
+	printf("%14s : %10d\n", "Accept", count_accept_.load());
+	printf("%14s : %10d\n", "Discon", count_disconnect_.load());
+	printf("%14s : %10d\n", "Timeout", count_recv_timeout_.load());
+	printf("%14s : %10d / %2d\n", "Worker", count_worker_.load(), workerMax_);
+	printf("%14s : %10d\n\n", "MessageQ", messageQueue_.Size());
 
-	printf("Accept     : %d\n", count_accept_.load());
-	printf("Discon     : %d\n", count_disconnect_.load());
-	printf("Accept TPS : %d\n", tps_accept);
-	printf("MessageQ   : %d\n", messageQueue_.Size());
-	printf("Recv   TPS : %d\n", tps_recv);
-	printf("Send   TPS : %d\n\n", tps_send);
+	printf("%14s : %10d\n", "Accept TPS", tps_accept);
+	printf("%14s : %10d\n", "RecvM TPS", tps_recv);
+	printf("%14s : %10d\n", "SendM TPS", tps_send);
 
-	printf("Packet  Pool : %d\n", packetPool_.Capacity());
-	printf("Message Pool : %d\n\n", messagePool_.Capacity());
+	printf("%14s : %10d\n", "Packet Pool", packetPool_.Capacity());
 }

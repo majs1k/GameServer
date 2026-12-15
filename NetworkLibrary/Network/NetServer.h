@@ -14,11 +14,12 @@
 #include "../Utils/LockFreeStack.h"
 #include "../Utils/LockFreeQueue.h"
 #include "../Utils/LockQueue.h"
+#include "../Utils/SPSCQueue.h"
 #include "../Rpc/RpcDispatcher.h"
 
 // HACK: 헤더 변경시 수정
-#define NETSERVER_SEND_SIZE				2000
-#define NETSERVER_RECV_SIZE				1000
+#define NETSERVER_SEND_SIZE				6000
+#define NETSERVER_RECV_SIZE				3000
 
 class Packet;
 class Group;
@@ -51,6 +52,7 @@ class NetServer
 		int port_;
 		uint64_t lastRecvTime_;
 
+		//RingBuffer sendQueue_{ NETSERVER_SEND_SIZE };
 		LockFreeQueue<Packet*> sendQueue_;
 		std::queue<Packet*> sendPostQueue_;
 
@@ -69,7 +71,8 @@ class NetServer
 		Group* targetGroup_ = nullptr;
 
 		//LockFreeQueue<GroupMessage*> messageQueue_;
-		LockQueue<GroupMessage*> messageQueue_;
+		//LockQueue<GroupMessage*> messageQueue_;
+		SPSCQueue<GroupMessage*> messageQueue_;
 
 		Session();
 		~Session();
@@ -123,6 +126,9 @@ protected:
 
 	int concurrentMax_;
 	int workerMax_;
+
+
+private:
 
 	// ============================================================================
 	// Session
@@ -201,6 +207,7 @@ protected:
 	std::atomic<int> count_disconnect_ = 0;
 	std::atomic<int> count_recv_timeout_ = 0;
 	std::atomic<int> count_worker_ = 0;
+	std::atomic<int> count_session_message_ = 0;
 
 	// ============================================================================
 	// Group

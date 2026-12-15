@@ -5,32 +5,26 @@
 #include <Windows.h>
 
 
-void NetServer::RecvPost(Session* session)
+void NetServer_Lock::RecvPost(Session* session)
 {
-	int retval;
+	ZeroMemory(&session->recvOverlapped_.overlapped_, sizeof(WSAOVERLAPPED));
 
+	WSABUF wsaBuf[2];
+	DWORD flags = 0;
+	int bufferCount = 1;
+
+	wsaBuf[0].buf = session->recvQueue_.GetRearBufferPtr();
+	wsaBuf[0].len = session->recvQueue_.DirectEnqueueSize();
+
+	if (session->recvQueue_.FreeSize() != session->recvQueue_.DirectEnqueueSize())
 	{
-		std::lock_guard<std::recursive_mutex> lock(session->sessionLock_);
+		wsaBuf[1].buf = session->recvQueue_.GetBufferPtr();
+		wsaBuf[1].len = session->recvQueue_.FreeSize() - session->recvQueue_.DirectEnqueueSize();
 
-		ZeroMemory(&session->recvOverlapped_.overlapped_, sizeof(WSAOVERLAPPED));
-
-		WSABUF wsaBuf[2];
-		DWORD flags = 0;
-		int bufferCount = 1;
-
-		wsaBuf[0].buf = session->recvQueue_.GetRearBufferPtr();
-		wsaBuf[0].len = session->recvQueue_.DirectEnqueueSize();
-
-		if (session->recvQueue_.FreeSize() != session->recvQueue_.DirectEnqueueSize())
-		{
-			wsaBuf[1].buf = session->recvQueue_.GetBufferPtr();
-			wsaBuf[1].len = session->recvQueue_.FreeSize() - session->recvQueue_.DirectEnqueueSize();
-
-			bufferCount = 2;
-		}
-
-		retval = WSARecv(session->socket_, wsaBuf, bufferCount, nullptr, &flags, (WSAOVERLAPPED*)&session->recvOverlapped_, NULL);
+		bufferCount = 2;
 	}
+
+	int	retval = WSARecv(session->socket_, wsaBuf, bufferCount, nullptr, &flags, (WSAOVERLAPPED*)&session->recvOverlapped_, NULL);
 
 	if (retval == SOCKET_ERROR)
 	{
@@ -61,93 +55,89 @@ void NetServer::RecvPost(Session* session)
 	}
 }
 
-void NetServer::CompleteRecv(Session* session, int numOfBytes)
+void NetServer_Lock::CompleteRecv(Session* session, int numOfBytes)
 {
+	session->lastRecvTime_ = GetTickCount64();
+
+	session->recvQueue_.MoveRear(numOfBytes);
+
+	if (session->recvQueue_.IsFull())
 	{
-		std::lock_guard<std::recursive_mutex> lock(session->sessionLock_);
+		//LOG("NETWORK", ELOG::ERROR_LEVEL, "recvQ full / id=0x%016llx", session->sessionId_);
+		ReleaseSession(session);
+		return;
+	}
 
-		session->lastRecvTime_ = GetTickCount64();
+	while (1)
+	{
+		int useSize = session->recvQueue_.UseSize();
 
-		session->recvQueue_.MoveRear(numOfBytes);
+		NET_HEADER header;
 
-		if (session->recvQueue_.IsFull())
+		if (useSize < sizeof(header))
+			break;
+
+		session->recvQueue_.Peek((char*)&header, sizeof(header));
+
+		/// 헤더 코드 확인
+		if (header.code_ != PACKET_CODE)
 		{
-			//LOG("NETWORK", ELOG::ERROR_LEVEL, "recvQ full / id=0x%016llx", session->sessionId_);
+			//LOG("NETWORK", ELOG::ERROR_LEVEL, "recv code error / id=0x%016llx", session->sessionId_);
 			ReleaseSession(session);
 			return;
 		}
 
-		while (1)
+		int bodySize = header.size_;
+
+		if (bodySize < 0 || PACKET_MAX_SIZE < bodySize)
 		{
-			int useSize = session->recvQueue_.UseSize();
-
-			NET_HEADER header;
-
-			if (useSize < sizeof(header))
-				break;
-
-			session->recvQueue_.Peek((char*)&header, sizeof(header));
-
-			/// 헤더 코드 확인
-			if (header.code_ != PACKET_CODE)
-			{
-				//LOG("NETWORK", ELOG::ERROR_LEVEL, "recv code error / id=0x%016llx", session->sessionId_);
-				ReleaseSession(session);
-				return;
-			}
-
-			int bodySize = header.size_;
-
-			if (bodySize < 0 || PACKET_MAX_SIZE < bodySize)
-			{
-				//LOG("NETWORK", ELOG::ERROR_LEVEL, "recv body size error / id=0x%016llx", session->sessionId_);
-				ReleaseSession(session);
-				return;
-			}
-
-			if (useSize < sizeof(header) + bodySize)
-				break;
-
-			//Packet* packet = new Packet();
-			Packet* packet = packetPool_.Alloc();
-			packet->Initialize(sizeof(header));
-
-			// 헤더 + 바디 전부 디큐
-			session->recvQueue_.Dequeue(packet->GetHeaderPtr(), sizeof(header) + bodySize);
-
-			// 메세지 사이즈만큼 무브
-			packet->MoveWritePos(bodySize);
-
-			/// 디코딩
-			packet->Decoding();
-
-			if (!packet->IsValidChecksum())
-			{
-				//LOG("NETWORK", ELOG::ERROR_LEVEL, "recv checksum error / id=0x%016llx", session->sessionId_);
-				ReleaseSession(session);
-				packet->Free();
-				return;
-			}
-
-			tps_recv_++;
-
-			//unsigned short type;
-			//*packet >> type;
-
-			OnRecv(session->sessionId_, packet);
-
-			//bool success;
-
-			//tps_update_++;
-			//success = dispatcher_.DispatchPacket(session->sessionId_, packet, type);
-
-			//if (!success)
-			//{
-			//	Disconnect(session->sessionId_);
-			//}
-
-			packet->Free();
+			//LOG("NETWORK", ELOG::ERROR_LEVEL, "recv body size error / id=0x%016llx", session->sessionId_);
+			ReleaseSession(session);
+			return;
 		}
+
+		if (useSize < sizeof(header) + bodySize)
+			break;
+
+		//Packet* packet = new Packet();
+		Packet* packet = packetPool_.Alloc();
+		packet->Initialize(sizeof(header));
+
+		// 헤더 + 바디 전부 디큐
+		session->recvQueue_.Dequeue(packet->GetHeaderPtr(), sizeof(header) + bodySize);
+
+		// 메세지 사이즈만큼 무브
+		packet->MoveWritePos(bodySize);
+
+		/// 디코딩
+		packet->Decoding();
+
+		if (!packet->IsValidChecksum())
+		{
+			//LOG("NETWORK", ELOG::ERROR_LEVEL, "recv checksum error / id=0x%016llx", session->sessionId_);
+			ReleaseSession(session);
+			packet->Free();
+			return;
+		}
+
+		tps_recv_++;
+
+		//unsigned short type;
+		//*packet >> type;
+
+		OnRecv(session->sessionId_, packet);
+
+		//bool success;
+
+		//tps_update_++;
+		//success = dispatcher_.DispatchPacket(session->sessionId_, packet, type);
+
+		//if (!success)
+		//{
+		//	Disconnect(session->sessionId_);
+		//}
+
+		packet->Free();
 	}
 
 	InterlockedIncrement(&session->ioCount_);
@@ -158,43 +148,40 @@ void NetServer::CompleteRecv(Session* session, int numOfBytes)
 
 #define MAX_WSABUF 100
 
-void NetServer::SendPost(Session* session)
+void NetServer_Lock::SendPost(Session* session)
 {
-	int retval;
+	if (InterlockedExchange(&session->sendPending_, 1) == 1)
+		return;
 
+	ZeroMemory(&session->sendOverlapped_.overlapped_, sizeof(WSAOVERLAPPED));
+
+	//int count = min(session->sendQueue_.UseSize(), MAX_WSABUF);
+	int count = min(session->sendQueue_.size(), MAX_WSABUF);
+
+	if (count <= 0)
 	{
-		std::lock_guard<std::recursive_mutex> lock(session->sessionLock_);
-
-		if (InterlockedExchange(&session->sendPending_, 1) == 1)
-			return;
-
-		ZeroMemory(&session->sendOverlapped_.overlapped_, sizeof(WSAOVERLAPPED));
-
-		//int count = min(session->sendQueue_.UseSize(), MAX_WSABUF);
-		int count = min(session->sendQueue_.size(), MAX_WSABUF);
-
-		if (count <= 0)
-		{
-			InterlockedExchange(&session->sendPending_, 0);
-			return;
-		}
-
-		WSABUF wsaBuf[MAX_WSABUF];
-
-		for (int i = 0; i < count; i++)
-		{
-			Packet* packet = session->sendQueue_.front();
-			session->sendQueue_.pop();
-
-			wsaBuf[i].buf = packet->GetHeaderPtr();
-			wsaBuf[i].len = packet->GetHeaderSize() + packet->UseSize();
-
-			session->sendPostQueue_.push(packet);
-		}
-
-		InterlockedIncrement(&session->ioCount_);
-		retval = WSASend(session->socket_, wsaBuf, count, nullptr, 0, (WSAOVERLAPPED*)&(session->sendOverlapped_), NULL);
+		InterlockedExchange(&session->sendPending_, 0);
+		return;
 	}
+
+	WSABUF wsaBuf[MAX_WSABUF];
+
+	for (int i = 0; i < count; i++)
+	{
+		Packet* packet = session->sendQueue_.front();
+		session->sendQueue_.pop();
+
+		wsaBuf[i].buf = packet->GetHeaderPtr();
+		wsaBuf[i].len = packet->GetHeaderSize() + packet->UseSize();
+
+		session->sendPostQueue_.push(packet);
+	}
+
+	/// 수정함
+	if (InterlockedIncrement(&session->ioCount_) == 1)
+		return;
+
+	int retval = WSASend(session->socket_, wsaBuf, count, nullptr, 0, (WSAOVERLAPPED*)&(session->sendOverlapped_), NULL);
 
 	if (retval == SOCKET_ERROR)
 	{
@@ -226,27 +213,25 @@ void NetServer::SendPost(Session* session)
 	}
 }
 
-void NetServer::CompleteSend(Session* session, int numOfBytes)
+void NetServer_Lock::CompleteSend(Session* session, int numOfBytes)
 {
-	int size;
-
+	while (1)
 	{
-		std::lock_guard<std::recursive_mutex> lock(session->sessionLock_);
+		if (session->sendPostQueue_.empty())
+			break;
 
-		while (1)
-		{
-			if (session->sendPostQueue_.empty())
-				break;
-
-			Packet* packet = session->sendPostQueue_.front();
-			session->sendPostQueue_.pop();
-			packet->Free();
-		}
-
-		InterlockedExchange(&session->sendPending_, 0);
-
-		size = session->sendQueue_.size();
+		Packet* packet = session->sendPostQueue_.front();
+		session->sendPostQueue_.pop();
+		packet->Free();
 	}
+
+	InterlockedExchange(&session->sendPending_, 0);
+
+	session->sessionLock_.lock();
+
+	int size = session->sendQueue_.size();
+
+	session->sessionLock_.unlock();
 
 	if (size > 0)
 	{
@@ -256,12 +241,15 @@ void NetServer::CompleteSend(Session* session, int numOfBytes)
 	ReleaseSession(session);
 }
 
-void NetServer::ReleaseSession(Session* session)
+void NetServer_Lock::ReleaseSession(Session* session)
 {
 	if (InterlockedDecrement(&session->ioCount_) == 0)
 	{
 		{
 			std::lock_guard<std::recursive_mutex> lock(sessionMapLock_);
+
+			if (sessionMap_.find(session->sessionId_) == sessionMap_.end())
+				__debugbreak();
 
 			sessionMap_.erase(session->sessionId_);
 
@@ -272,8 +260,8 @@ void NetServer::ReleaseSession(Session* session)
 
 		session->Clear();
 		sessionCount_--;
-		
-		LOG("NETWORK", ELOG::SYSTEM_LEVEL, "session release / id=0x%016llx / socket=%d", session->sessionId_, session->socket_);
+
+		//LOG("NETWORK", ELOG::SYSTEM_LEVEL, "session release / id=0x%016llx / socket=%d", session->sessionId_, session->socket_);
 
 		/// accept 스레드 사용 시
 		closesocket(session->socket_);
@@ -286,3 +274,35 @@ void NetServer::ReleaseSession(Session* session)
 		OnRelease(sessionId);
 	}
 }
+
+//void NetServer_Lock::ReleaseSession_NoLock(Session* session)
+//{
+//	if (InterlockedDecrement(&session->ioCount_) == 0)
+//	{
+//		{
+//			std::lock_guard<std::recursive_mutex> lock(sessionMapLock_);
+//
+//			if (sessionMap_.find(session->sessionId_) == sessionMap_.end())
+//				__debugbreak();
+//
+//			sessionMap_.erase(session->sessionId_);
+//		}
+//
+//		uint64_t sessionId = session->sessionId_;
+//
+//		session->Clear();
+//		sessionCount_--;
+//
+//		LOG("NETWORK", ELOG::SYSTEM_LEVEL, "session release / id=0x%016llx / socket=%d", session->sessionId_, session->socket_);
+//
+//		/// accept 스레드 사용 시
+//		closesocket(session->socket_);
+//		sessionPool_.Free(session);
+//
+//		/// AcceptEx() 사용 시
+//		//AcceptPost(session);
+//
+//		// 컨텐츠에 세션 종료를 알림
+//		OnRelease(sessionId);
+//	}
+//}

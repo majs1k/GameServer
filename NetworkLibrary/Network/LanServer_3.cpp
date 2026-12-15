@@ -169,7 +169,11 @@ void LanServer::SendPost(Session* session)
 
 	int c = InterlockedIncrement(&session->ioCount_);
 
+	//PRO_BEGIN("WSASend()");
+
 	int retval = WSASend(session->socket_, wsaBuf, count, nullptr, 0, (WSAOVERLAPPED*)&(session->sendOverlapped_), NULL);
+
+	//PRO_END("WSASend()");
 
 	if (retval == SOCKET_ERROR)
 	{

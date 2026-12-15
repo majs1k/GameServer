@@ -8,6 +8,8 @@
 
 bool LanServer::Disconnect(uint64_t sessionId)
 {
+	__debugbreak();
+
 	Session* session = sessions_[GetSessionIndex(sessionId)];
 
 	// 세션 보장용 카운트 증가
@@ -82,20 +84,20 @@ bool LanServer::SendPacket(uint64_t sessionId, Packet* packet)
 		return false;
 	}
 
-	/// char* 링버퍼 용도
+	/// char* 링버퍼
 	//session->sendQueue_.Enqueue(packet->GetBufferPtr(), packet->TotalUseSize());
 	//delete packet;
 
-	/// Packet* 링버퍼 용도
+	/// Packet* 큐
 	packet->AddRef();
 	session->sendQueue_.Enqueue(packet);
 
 	tps_send_++;
 
-	//SendPost(session);
+	SendPost(session);
 
-	InterlockedIncrement(&session->ioCount_);
-	PostQueuedCompletionStatus(iocp_, 0, (ULONG_PTR)session, nullptr);
+	//InterlockedIncrement(&session->ioCount_);
+	//PostQueuedCompletionStatus(iocp_, 0, (ULONG_PTR)session, nullptr);
 
 	// 세션 보장용 카운트 감소
 	ReleaseSession(session);

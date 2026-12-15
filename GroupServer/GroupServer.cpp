@@ -11,13 +11,8 @@ GroupServer::GroupServer()
 	authGroup_ = new AuthGroup(this);
 	RegisterGroup(authGroup_);
 
-	for (int i = 0; i < GROUP_MAX; i++)
-	{
-		GameGroup* g = new GameGroup(this);
-		gameGroups_.push_back(g);
-
-		RegisterGroup(g);
-	}
+	gameGroup_ = new GameGroup(this);
+	RegisterGroup(gameGroup_);
 
 	/// 모니터링 필요 없을 시 아래 주석 처리
 	//monitorClient_.Connect("127.0.0.1", 10002);
@@ -71,21 +66,11 @@ void GroupServer::Monitoring()
 
 	int tps_update =
 		tps_update_.exchange(0) +
-		authGroup_->tps_update_.exchange(0);
-
-	for (int i = 0; i < GROUP_MAX; i++)
-	{
-		tps_update += gameGroups_[i]->tps_update_.exchange(0);
-	}
+		authGroup_->tps_update_.exchange(0) +
+		gameGroup_->tps_update_.exchange(0);
 
 	int tps_CS_GAME_REQ_LOGIN = authGroup_->tps_CS_GAME_REQ_LOGIN_.exchange(0);
-
-	int tps_CS_GAME_REQ_ECHO = 0;
-
-	for (int i = 0; i < GROUP_MAX; i++)
-	{
-		tps_CS_GAME_REQ_ECHO += gameGroups_[i]->tps_CS_GAME_REQ_ECHO_.exchange(0);
-	}
+	int tps_CS_GAME_REQ_ECHO = gameGroup_->tps_CS_GAME_REQ_ECHO_.exchange(0);
 
 	printf("---------------------------\n");
 	printf("         GROUP SERVER\n");
@@ -96,7 +81,8 @@ void GroupServer::Monitoring()
 	printf("%14s : %10d\n", "Discon", count_disconnect_.load());
 	printf("%14s : %10d\n", "DupLogin", count_dupLogin_.load());
 	printf("%14s : %10d\n", "Timeout", count_recv_timeout_.load());
-	printf("%14s : %10d / %2d\n\n", "Worker", count_worker_.load(), workerMax_);
+	printf("%14s : %10d / %2d\n", "Worker", count_worker_.load(), workerMax_);
+	printf("%14s : %10d\n\n", "SessionMessage", count_session_message_.load());
 
 	printf("%14s : %10d\n", "Accept TPS", tps_accept);
 	printf("%14s : %10d\n", "RecvM TPS", tps_recv);
@@ -115,17 +101,12 @@ void GroupServer::Monitoring()
 		authGroup_->count_leave_.load(),
 		authGroup_->Fps());
 
-	for (int i = 0; i < GROUP_MAX; i++)
-	{
-		printf("%-10s | Player: %10d | Join: %10d | Leave: %10d | FPS: %10d\n",
-			"GameGroup",
-			static_cast<int>(gameGroups_[i]->count_player_.load()),
-			gameGroups_[i]->count_join_.load(),
-			gameGroups_[i]->count_leave_.load(),
-			gameGroups_[i]->Fps());
-	}
-
-	printf("\n");
+	printf("%-10s | Player: %10d | Join: %10d | Leave: %10d | FPS: %10d\n\n",
+		"GameGroup",
+		static_cast<int>(gameGroup_->count_player_.load()),
+		gameGroup_->count_join_.load(),
+		gameGroup_->count_leave_.load(),
+		gameGroup_->Fps());
 
 	cpuUsage.UpdateCpuTime();
 	monitor.Update();
@@ -165,3 +146,25 @@ void GroupServer::Monitoring()
 		monitorClient_.SS_MONITOR_REQ_UPDATE(0, dfMONITOR_DATA_TYPE_GAME_PACKET_POOL, packetPool_.Capacity(), t);
 	}
 }
+
+/// 테스트용
+//bool GroupServer::CS_GAME_REQ_LOGIN(uint64_t sessionId, int64_t playerId, SessionKey& sessionKey, int version)
+//{
+//	{
+//		std::lock_guard<std::mutex> lock(hashmapLock_);
+//
+//		sessionIdToPlayerId_.insert({ sessionId, playerId });
+//	}
+//
+//	proxy_.SC_GAME_RES_LOGIN(sessionId, 1, playerId);
+//
+//	return true;
+//}
+//
+//bool GroupServer::CS_GAME_REQ_ECHO(uint64_t sessionId, int64_t playerId, int64_t sendTick)
+//{
+//	//PRO("echo");
+//
+//	proxy_.SC_GAME_RES_ECHO(sessionId, playerId, sendTick);
+//	return true;
+//}

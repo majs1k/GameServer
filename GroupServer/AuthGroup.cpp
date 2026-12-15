@@ -33,6 +33,6 @@ bool AuthGroup::CS_GAME_REQ_LOGIN(uint64_t sessionId, int64_t playerId, SessionK
 		server_->sessionIdToPlayerId_.insert({ sessionId, playerId });
 	}
 
-	server_->MoveGroup(sessionId, server_->gameGroups_[playerId % server_->GROUP_MAX]);
+	server_->MoveGroup(sessionId, server_->gameGroup_);
 	return true;
 }
