@@ -128,8 +128,8 @@ bool NetServer::Start(std::string ip, int port, int sessionMax, int concurrentMa
 	/// L4 송신버퍼 0
 	// send 완료통지가 성공해야(ACK가 와야) 해당 소켓으로 다시 send 가능
 	// 페이지락 비용이 커널 복사 비용보다 클 수 있음?
-	//int sndBufSize = 0;
-	//setsockopt(listenSocket_, SOL_SOCKET, SO_SNDBUF, (const char*)(&sndBufSize), sizeof(sndBufSize));
+	int sndBufSize = 0;
+	setsockopt(listenSocket_, SOL_SOCKET, SO_SNDBUF, (const char*)(&sndBufSize), sizeof(sndBufSize));
 
 	iocp_ = CreateIoCompletionPort(INVALID_HANDLE_VALUE, NULL, 0, concurrentMax_);
 
@@ -207,7 +207,7 @@ bool NetServer::Start(std::string ip, int port, int sessionMax, int concurrentMa
 
 	schedulerThread_ = std::thread(SchedulerThread, this);
 
-	Notify();
+	isSessionInit_ = true;
 
 	LOG("NETWORK", ELOG::SYSTEM_LEVEL, "server start");
 	return true;
@@ -295,7 +295,7 @@ void NetServer::CompleteAccept(SOCKET socket)
 
 	if (sessionCount_.load() >= sessionMax_)
 	{
-		//LOG("NETWORK", ELOG::SYSTEM_LEVEL, "sessions full");
+		LOG("NETWORK", ELOG::SYSTEM_LEVEL, "sessions full");
 		closesocket(socket);
 		return;
 	}

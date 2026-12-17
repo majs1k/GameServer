@@ -49,7 +49,8 @@ void LanServer::RecvPost(Session* session)
 		//}
 
 		LOG("NETWORK", ELOG::ERROR_LEVEL, "WSARecv() error=%d / id=0x%016llx", error, session->sessionId_);
-		__debugbreak();
+		// TODO: 확인
+		//__debugbreak();
 		ReleaseSession(session);
 	}
 }
@@ -183,7 +184,8 @@ void LanServer::SendPost(Session* session)
 			return;
 
 		// 10022 shutdown 시 알수 없는 이유로  매우 적은 확률로 이 에러가 발생
-		if (error == WSAECONNRESET || error == WSAESHUTDOWN || error == WSAECONNABORTED || error == WSAEINVAL)
+		// 10004 WSAEINTR CancelIo 사용시 발생
+		if (error == WSAECONNRESET || error == WSAESHUTDOWN || error == WSAECONNABORTED || error == WSAEINVAL || error == WSAEINTR)
 		{
 			ReleaseSession(session);
 			return;
@@ -199,7 +201,8 @@ void LanServer::SendPost(Session* session)
 		}
 
 		LOG("NETWORK", ELOG::ERROR_LEVEL, "WSASend() error=%d / id=0x%016llx", error, session->sessionId_);
-		__debugbreak();
+		// TODO: 확인
+		//__debugbreak();
 		ReleaseSession(session);
 		return;
 	}

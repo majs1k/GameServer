@@ -217,5 +217,6 @@ private:
 	int capacity_;
 	int writePos_;
 	int readPos_;
+	/// TODO: 송신 링버퍼 사용시 필요 (현재는 송신 패킷 큐)
 	std::mutex lock_;
 };

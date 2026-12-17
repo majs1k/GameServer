@@ -7,7 +7,7 @@ class SPSCQueue
 {
 public:
 
-	SPSCQueue(int bufferSize = 200)
+	SPSCQueue(int bufferSize = 300)
 		: capacity_(bufferSize), writePos_(0), readPos_(0)
 	{
 		buffer_ = new T[capacity_];

@@ -177,7 +177,7 @@ void NetServer_Lock::SendPost(Session* session)
 		session->sendPostQueue_.push(packet);
 	}
 
-	/// 수정함
+	/// 수정
 	if (InterlockedIncrement(&session->ioCount_) == 1)
 		return;
 

@@ -100,8 +100,6 @@ bool NetServer::SendPacket(uint64_t sessionId, Packet* packet)
 
 	//session->sendQueue_.Enqueue(packet->GetHeaderPtr(), packet->GetHeaderSize() + packet->UseSize());
 
-	//session->sendQueue_.writeCount_ += packet->GetHeaderSize() + packet->UseSize();
-
 	//session->sendQueue_.Unlock();
 
 	//packet->Free();
@@ -109,6 +107,7 @@ bool NetServer::SendPacket(uint64_t sessionId, Packet* packet)
 	/// Packet* ť
 	packet->AddRef();
 	session->sendQueue_.Enqueue(packet);
+
 
 	tps_send_++;
 	

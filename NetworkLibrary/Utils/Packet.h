@@ -65,12 +65,9 @@ class Packet;
 
 inline MemoryPoolTls<Packet> packetPool_;
 
-class NetServer;
 
 class Packet
 {
-	// TODO: ªË¡¶
-	friend class NetServer;
 
 public:
 

@@ -18,8 +18,8 @@
 #include "../Rpc/RpcDispatcher.h"
 
 // HACK: 헤더 변경시 수정
-#define NETSERVER_SEND_SIZE				6000
-#define NETSERVER_RECV_SIZE				3000
+#define NETSERVER_SEND_SIZE				2000
+#define NETSERVER_RECV_SIZE				1000
 
 class Packet;
 class Group;
@@ -70,9 +70,9 @@ class NetServer
 		Group* group_ = nullptr;
 		Group* targetGroup_ = nullptr;
 
-		//LockFreeQueue<GroupMessage*> messageQueue_;
+		LockFreeQueue<GroupMessage*> messageQueue_;
 		//LockQueue<GroupMessage*> messageQueue_;
-		SPSCQueue<GroupMessage*> messageQueue_;
+		//SPSCQueue<GroupMessage*> messageQueue_;
 
 		Session();
 		~Session();
@@ -241,42 +241,25 @@ public:
 
 private:
 
-	static void GroupThread(NetServer* server, Group* group);
-	void GroupFunc(Group* group);
+	//static void GroupThread(NetServer* server, Group* group);
+	//void GroupFunc(Group* group);
+
+	static void GroupThread(NetServer* server, Group* group, int index);
+	void GroupFunc(Group* group, int index);
+
+	static void GroupUpdateThread(NetServer* server, Group* group);
+	void GroupUpdateFunc(Group* group);
+
 	void ProcessGroupMessageQueue(Session* session, Group* group);
 	void ProcessGroupPacket(Session* session, Packet* packet, unsigned short protocol, unsigned short type, Group* group);
 
 protected:
 
-	//std::vector<std::thread> groupThread_;
 	MemoryPoolTls<GroupMessage> groupMessagePool_;
 
 private:
 
-	std::mutex mutex_;
-	std::condition_variable cv_;
-
-	bool signaled_ = false;
-
-	void Notify()
-	{
-		{
-			std::lock_guard<std::mutex> lock(mutex_);
-			signaled_ = true;
-		}
-
-		cv_.notify_all();
-	}
-
-	void Wait()
-	{
-		std::unique_lock<std::mutex> lock(mutex_);
-
-		cv_.wait(lock, [this]()
-			{
-				return signaled_;
-			});
-	}
+	bool isSessionInit_ = false;
 
 	// ============================================================================
 	// Debugging

@@ -78,7 +78,7 @@ bool NetServer_Lock::SendPacket(uint64_t sessionId, Packet* packet)
 
 	tps_send_++;
 
-	/// 얘 호출전 iocount가 0이 가능할까? -> ㅇㅇ
+	/// 호출전 iocount가 0이 가능
 	SendPost(session);
 
 	/// 세션 삭제를 보호하기 위해 전체를 락을 물고 있을수밖에 없음

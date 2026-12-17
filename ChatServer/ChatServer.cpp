@@ -47,6 +47,7 @@ void ChatServer::OnRelease(uint64_t sessionId)
 	/// HACK: 로그인 연동 버전
 	//std::lock_guard<std::recursive_mutex> lock(contentsLock_);
 
+	//tps_IN_REMOVE_PLAYER_++;
 
 	//auto it = sessionIdToPlayer_.find(sessionId);
 
@@ -70,18 +71,17 @@ void ChatServer::OnRelease(uint64_t sessionId)
 	//// + 다른 플레이어들에게 퇴장 알림
 
 	//playerPool_.Free(player);
-	//return;
 }
 
 void ChatServer::OnRecv(uint64_t sessionId, Packet* packet)
 {
 	unsigned short type;
 	*packet >> type;
-
+	
 	Message* message = messagePool_.Alloc();
 	message->Initialize(sessionId, packet, NETWORK_PACKET, type);
 	packet->AddRef();
-
+	
 	messageQueue_.Enqueue(message);
 
 

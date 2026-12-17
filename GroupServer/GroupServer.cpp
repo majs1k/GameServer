@@ -15,8 +15,8 @@ GroupServer::GroupServer()
 	RegisterGroup(gameGroup_);
 
 	/// 모니터링 필요 없을 시 아래 주석 처리
-	//monitorClient_.Connect("127.0.0.1", 10002);
-	//isConnectedMonitor_ = true;
+	monitorClient_.Connect("127.0.0.1", 10002);
+	isConnectedMonitor_ = true;
 }
 
 GroupServer::~GroupServer()
