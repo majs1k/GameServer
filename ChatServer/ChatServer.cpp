@@ -21,8 +21,8 @@ ChatServer::ChatServer()
 	contentsThread_ = std::thread(ContentsThread, this);
 
 	/// 모니터링 필요 없을 시 아래 주석 처리
-	monitorClient_.Connect("127.0.0.1", 10002);
-	isConnectedMonitor_ = true;
+	//monitorClient_.Connect("127.0.0.1", 10002);
+	//isConnectedMonitor_ = true;
 }
 
 ChatServer::~ChatServer()
@@ -67,6 +67,9 @@ void ChatServer::OnRelease(uint64_t sessionId)
 	//		sector_[player->sectorY_][player->sectorX_].remove(player);
 	//	}
 	//}
+
+	///// 접속 세션 정리
+	////redis_.Del("session:" + std::to_string(playerId));
 
 	//// + 다른 플레이어들에게 퇴장 알림
 

@@ -17,7 +17,7 @@ bool MapGroup::OnGroupJoin(uint64_t sessionId)
 	Player* player;
 
 	{
-		std::lock_guard<std::mutex> lock(server_->mapLock_);
+		std::lock_guard<std::mutex> lock(server_->hashmapLock_);
 
 		auto it = server_->sessionIdToPlayer_.find(sessionId);
 

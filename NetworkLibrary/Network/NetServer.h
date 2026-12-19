@@ -105,8 +105,6 @@ protected:
 	// ============================================================================
 private:
 
-private:
-
 	static unsigned int __stdcall WorkerThread(void* param);
 	void WorkerFunc();
 
@@ -127,9 +125,6 @@ protected:
 	int concurrentMax_;
 	int workerMax_;
 
-
-private:
-
 	// ============================================================================
 	// Session
 	// ============================================================================
@@ -137,6 +132,11 @@ private:
 
 	uint64_t GetSessionId(uint64_t sessionId);
 	int GetSessionIndex(uint64_t sessionId);
+
+protected:
+
+	std::atomic<int> sessionCount_ = 0;
+	int sessionMax_;
 
 private:
 
@@ -151,14 +151,10 @@ private:
 	constexpr static int SESSION_INDEX_SHIFT = 48;
 	constexpr static int RELEASE_MASK = 0x00010000;
 
+private:
+
 	void CheckRecvTimeout();
-
 	int recvTimeoutMs;
-
-protected:
-
-	std::atomic<int> sessionCount_ = 0;
-	int sessionMax_;
 
 	// ============================================================================
 	// AcceptEx

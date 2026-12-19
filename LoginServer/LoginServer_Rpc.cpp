@@ -54,15 +54,16 @@ bool LoginServer::CS_LOGIN_REQ_LOGIN(uint64_t sessionId, int64_t userId, Session
 	}
 
 	/// 세션 저장 EX 60초
+	/// 만약 RDB라면, UPDATE 실패시 상태가 1이라면 0으로 바꿔야만함
+	/// 값 1 -> 로그인 서버 로그인 성공
+	/// 값 2 -> 게임 서버 로그인 성공
+	/// 값 x -> 접속중 x
 	//bool success = redis_.Set("session:" + std::to_string(userId), "1", true, 60);
 
-	/// Key가 이미 존재해서 저장 x -> 중복 로그인
+	///// 중복 로그인
 	//if (!success)
 	//{
-	//	/// 접속 세션 삭제
-	//	//redis->Del("session:" + std::to_string(userId));
-
-	//	g_Proxy.SC_LOGIN_RES_LOGIN(sessionId, 0, en_PACKET_CS_LOGIN_RES_LOGIN::dfLOGIN_STATUS_GAME, email, nickname,
+	//	proxy_.SC_LOGIN_RES_LOGIN(sessionId, 0, en_PACKET_CS_LOGIN_RES_LOGIN::dfLOGIN_STATUS_GAME, email, nickname,
 	//		gameServerIpAddress, gameServerPORT, chatServerIpAddress, chatServerPORT);
 
 	//	/// + 게임 서버로 알림

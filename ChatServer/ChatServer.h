@@ -132,7 +132,8 @@ private:
 	void ProcessPacket(uint64_t sessionId, Packet* packet, unsigned short protocol, unsigned short type = 0);
 
 	std::thread contentsThread_;
-	LockFreeQueue<Message*> messageQueue_;
+	//LockFreeQueue<Message*> messageQueue_;
+	LockQueue<Message*> messageQueue_;
 	MemoryPoolTls<Message> messagePool_;
 
 	std::recursive_mutex contentsLock_;

@@ -162,6 +162,31 @@ public:
 		return result;
 	}
 
+	int64_t Incr(const std::string& key)
+	{
+		if (!IsConnected())
+			return -1;
+
+		redisReply* reply = static_cast<redisReply*>(
+			redisCommand(context_, "INCR %b",
+				key.data(), key.size())
+			);
+
+		if (reply == nullptr)
+			return -1;
+
+		int64_t result = -1;
+
+		if (reply->type == REDIS_REPLY_INTEGER)
+		{
+			result = reply->integer;
+		}
+
+		freeReplyObject(reply);
+
+		return result;
+	}
+
 private:
 
 	redisContext* context_ = nullptr;
@@ -191,5 +216,10 @@ public:
 	bool Del(const std::string& key)
 	{
 		return LocalRedis().Del(key);
+	}
+
+	int64_t Incr(const std::string& key)
+	{
+		return LocalRedis().Incr(key);
 	}
 };

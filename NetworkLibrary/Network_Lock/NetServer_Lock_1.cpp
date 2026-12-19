@@ -35,7 +35,8 @@ void NetServer_Lock::Session::Initialize(uint64_t sessionId, std::string& ip, in
 	lastRecvTime_ = GetTickCount64();
 
 	ioCount_ = 1;
-	sendPending_ = false;
+	sendPending_ = 0;
+	disconnectFlag_ = false;
 
 	recvQueue_.Clear();
 
@@ -467,9 +468,11 @@ void NetServer_Lock::WorkerFunc()
 		/// WSASend() 호출
 		if (overlapped_ == nullptr)
 		{
+			/// 락으론 해결 못함
 			SendPost(session);
 
 			ReleaseSession(session);
+
 			continue;
 		}
 

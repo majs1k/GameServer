@@ -7,7 +7,7 @@
 bool ChatServer_Multi::CS_CHAT_REQ_LOGIN(uint64_t sessionId, int64_t playerId, Email& email, Nickname& nickname, SessionKey& sessionKey)
 {
 	{
-		std::lock_guard<std::mutex> lock(mapLock_);
+		std::lock_guard<std::mutex> lock(hashmapLock_);
 
 		auto it = sessionIdToPlayer_.find(sessionId);
 
@@ -49,7 +49,7 @@ bool ChatServer_Multi::CS_CHAT_REQ_SECTOR_MOVE(uint64_t sessionId, int64_t playe
 	Player* player;
 
 	{
-		std::lock_guard<std::mutex> lock(mapLock_);
+		std::lock_guard<std::mutex> lock(hashmapLock_);
 
 		auto it = sessionIdToPlayer_.find(sessionId);
 

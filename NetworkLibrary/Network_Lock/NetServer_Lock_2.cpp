@@ -23,10 +23,17 @@ bool NetServer_Lock::Disconnect(uint64_t sessionId)
 		session->sessionLock_.lock();
 	}
 
-	//LOG("NETWORK", ELOG::SYSTEM_LEVEL, "Disconnect() / id=0x%016llx / socket=%d", sessionId, session->socket_);
-
 	count_disconnect_++;
-	closesocket(session->socket_);
+
+	if (session->disconnectFlag_ == false)
+	{
+		//LOG("NETWORK", ELOG::SYSTEM_LEVEL, "Disconnect() / id=0x%016llx / iocount=%d", sessionId, session->ioCount_);
+		
+		/// 무조건 한번만 호출해야함. 소켓 재사용 가능
+		session->disconnectFlag_ = true;
+
+		closesocket(session->socket_);
+	}
 
 	session->sessionLock_.unlock();
 	return true;
@@ -59,7 +66,7 @@ bool NetServer_Lock::SendPacket(uint64_t sessionId, Packet* packet)
 		packet->Encoding();
 	}
 
-	if (session->sendQueue_.size() >= NetServer_Lock_SEND_SIZE)
+	if (session->sendQueue_.size() >= NETSERVERLOCK_SEND_SIZE)
 	{
 		session->sessionLock_.unlock();
 
@@ -74,20 +81,32 @@ bool NetServer_Lock::SendPacket(uint64_t sessionId, Packet* packet)
 
 	/// Packet* 큐
 	packet->AddRef();
+
+	//PRO_BEGIN("enq");
 	session->sendQueue_.push(packet);
+	//PRO_END("enq");
 
 	tps_send_++;
 
+	/// TODO: SendPost() 밖에서 iocount++ 하고, 세션락 해제는 어떰?
 	/// 호출전 iocount가 0이 가능
-	SendPost(session);
+	//SendPost(session);
 
-	/// 세션 삭제를 보호하기 위해 전체를 락을 물고 있을수밖에 없음
+	if (session->sendPending_ == 0)
+	{
+		if (InterlockedIncrement(&session->ioCount_) == 1)
+		{
+			InterlockedDecrement(&session->ioCount_);
+
+			session->sessionLock_.unlock();
+			return false;
+		}
+
+		PostQueuedCompletionStatus(iocp_, 0, (ULONG_PTR)session, nullptr);
+	}
+
+	/// 세션 삭제를 보호하기 위해 전체를 락을 물고 있을수밖에 없음?
 	session->sessionLock_.unlock();
-
-	//InterlockedIncrement(&session->ioCount_);
-	//PostQueuedCompletionStatus(iocp_, 0, (ULONG_PTR)session, nullptr);
-
-	//session->sessionLock_.unlock();
 
 	return true;
 }
@@ -142,12 +161,12 @@ void NetServer_Lock::CheckRecvTimeout()
 	}
 }
 
-uint64_t NetServer_Lock::GetSessionId(uint64_t sessionId)
-{
-	return sessionId & SESSION_ID_MASK;
-}
-
-int NetServer_Lock::GetSessionIndex(uint64_t sessionId)
-{
-	return static_cast<int>((sessionId & SESSION_INDEX_MASK) >> SESSION_INDEX_SHIFT);
-}
+//uint64_t NetServer_Lock::GetSessionId(uint64_t sessionId)
+//{
+//	return sessionId & SESSION_ID_MASK;
+//}
+//
+//int NetServer_Lock::GetSessionIndex(uint64_t sessionId)
+//{
+//	return static_cast<int>((sessionId & SESSION_INDEX_MASK) >> SESSION_INDEX_SHIFT);
+//}

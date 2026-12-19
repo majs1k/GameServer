@@ -15,8 +15,8 @@
 #include "../Rpc/RpcDispatcher.h"
 
 // HACK: 헤더 변경시 수정
-#define NetServer_Lock_SEND_SIZE				1000
-#define NetServer_Lock_RECV_SIZE				2000
+#define NETSERVERLOCK_SEND_SIZE				1000
+#define NETSERVERLOCK_RECV_SIZE				2000
 
 class Packet;
 
@@ -101,14 +101,16 @@ private:
 		std::queue<Packet*> sendQueue_;
 		std::queue<Packet*> sendPostQueue_;
 
-		RingBuffer recvQueue_{ NetServer_Lock_RECV_SIZE };
+		RingBuffer recvQueue_{ NETSERVERLOCK_RECV_SIZE };
 		//Packet* recvPacket_;
 
 		OverlappedEx sendOverlapped_;
 		OverlappedEx recvOverlapped_;
 		LONG ioCount_ = 0;
 		LONG sendPending_;
-		char acceptBuffer_[100];
+		bool disconnectFlag_;
+
+		//char acceptBuffer_[100];
 		//LONG disconnectFlag_;
 		std::recursive_mutex sessionLock_;
 
@@ -132,9 +134,10 @@ private:
 
 	MemoryPoolTls<Session> sessionPool_;
 
-	constexpr static uint64_t SESSION_ID_MASK = 0x0000ffffffffffff;
-	constexpr static uint64_t SESSION_INDEX_MASK = 0xffff000000000000;
-	constexpr static int SESSION_INDEX_SHIFT = 48;
+	//constexpr static uint64_t SESSION_ID_MASK = 0x0000ffffffffffff;
+	//constexpr static uint64_t SESSION_INDEX_MASK = 0xffff000000000000;
+	//constexpr static int SESSION_INDEX_SHIFT = 48;
+	constexpr static int RELEASE_MASK = 0x00010000;
 
 	int recvTimeoutMs;
 
@@ -192,4 +195,13 @@ protected:
 	std::atomic<int> count_disconnect_ = 0;
 	std::atomic<int> count_recv_timeout_ = 0;
 	std::atomic<int> count_worker_ = 0;
+
+	// ============================================================================
+	// Debugging
+	// ============================================================================
+public:
+
+	// 채팅 서버 더미는 연결 종료 전 = 한글자 채팅 보냄
+	std::unordered_map<uint64_t, int> debuggingMap_;
+	std::mutex debuggingLock_;
 };

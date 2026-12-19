@@ -26,6 +26,19 @@ bool ChatServer::CS_CHAT_REQ_LOGIN(uint64_t sessionId, int64_t playerId, Email& 
 	//redis_.Del("token:" + std::to_string(playerId));
 
 
+	/// 세션 관련 (주석 유지할것)
+	//int64_t ret = redis_.Incr("session:" + std::to_string(playerId));
+
+	//if (ret != 2)
+	//{
+	//	__debugbreak();
+
+	//	Disconnect(sessionId);
+
+	//	/// + 게임 서버로 알림
+	//}
+
+
 	/// HACK: 로그인 연동 버전
 	//std::lock_guard<std::recursive_mutex> lock(contentsLock_);
 

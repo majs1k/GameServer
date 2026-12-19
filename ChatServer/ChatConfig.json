@@ -2,7 +2,7 @@
   "IP": "0.0.0.0",
   "PORT": 12001,
   "SESSION_MAX": 20000,
-  "CONCURRENT_MAX": 8,
+  "CONCURRENT_MAX": 16,
   "WORKER_MAX": 16,
 
   "PACKET_CODE": 119,

@@ -66,10 +66,9 @@ void NetServer::RecvPost(Session* session)
 
 void NetServer::CompleteRecv(Session* session, int numOfBytes)
 {
-	session->lastRecvTime_ = GetTickCount64();
+	PRO("CompleteRecv()");
 
-	/// 디버깅용
-	//int cc = session->ioCount_;
+	session->lastRecvTime_ = GetTickCount64();
 
 	session->recvQueue_.MoveRear(numOfBytes);
 
@@ -187,7 +186,7 @@ void NetServer::CompleteRecv(Session* session, int numOfBytes)
 
 	RecvPost(session);
 
-	/// 추가
+	// 추가
 	if (InterlockedCompareExchange(&session->disconnectFlag_, 0, 0) == 1)
 	{
 		CancelIoEx(reinterpret_cast<HANDLE>(session->socket_), nullptr);
@@ -216,7 +215,7 @@ void NetServer::CompleteRecv(Session* session, int numOfBytes)
 //		if (error == ERROR_IO_PENDING)
 //			return;
 //
-//		if (error == WSAECONNRESET || error == WSAESHUTDOWN)
+//		if (error == WSAECONNRESET || error == WSAESHUTDOWN || error == WSAECONNABORTED)
 //		{
 //			ReleaseSession(session);
 //			return;
@@ -246,7 +245,6 @@ void NetServer::CompleteRecv(Session* session, int numOfBytes)
 //
 //void NetServer::CompleteRecv(Session* session, int numOfBytes)
 //{
-// 	/// 추가
 //	session->lastRecvTime_ = GetTickCount64();
 // 
 //	int useSize = session->recvPacket_->UseSize();
@@ -256,9 +254,9 @@ void NetServer::CompleteRecv(Session* session, int numOfBytes)
 //	int headerSize = sizeof(NET_HEADER);
 //	bool completeFirstLoop = false;
 //
-//	if (totalBytes >= PACKET_CAPACITY)
+//	if (totalBytes >= PACKET_MAX_SIZE)
 //	{
-//		LOG("NETWORK", ELOG::ERROR_LEVEL, "recvQueue full");
+//		//LOG("NETWORK", ELOG::ERROR_LEVEL, "recvQueue full");
 //		ReleaseSession(session);
 //		return;
 //	}
@@ -273,9 +271,9 @@ void NetServer::CompleteRecv(Session* session, int numOfBytes)
 //		/// 헤더 코드 확인
 //		unsigned char code = reinterpret_cast<NET_HEADER*>(session->recvPacket_->GetHeaderPtr() + processedBytes)->code_;
 //
-//		if (code != NET_CODE)
+//		if (code != PACKET_CODE)
 //		{
-//			LOG("NETWORK", ELOG::ERROR_LEVEL, "recv code error / id=0x%016llx", session->sessionId_);
+//			//LOG("NETWORK", ELOG::ERROR_LEVEL, "recv code error / id=0x%016llx", session->sessionId_);
 //			ReleaseSession(session);
 //			return;
 //		}
@@ -284,7 +282,7 @@ void NetServer::CompleteRecv(Session* session, int numOfBytes)
 //
 //		if (bodySize < 0)
 //		{
-//			LOG("NETWORK", ELOG::ERROR_LEVEL, "recv body size error / id=0x%016llx", session->sessionId_);
+//			//LOG("NETWORK", ELOG::ERROR_LEVEL, "recv body size error / id=0x%016llx", session->sessionId_);
 //			ReleaseSession(session);
 //			return;
 //		}
@@ -302,7 +300,7 @@ void NetServer::CompleteRecv(Session* session, int numOfBytes)
 //
 //			if (!session->recvPacket_->IsValidChecksum())
 //			{
-//				LOG("NETWORK", ELOG::ERROR_LEVEL, "recv checksum error / id=0x%016llx", session->sessionId_);
+//				//LOG("NETWORK", ELOG::ERROR_LEVEL, "recv checksum error / id=0x%016llx", session->sessionId_);
 //				ReleaseSession(session);
 //				return;
 //			}
@@ -348,60 +346,6 @@ void NetServer::CompleteRecv(Session* session, int numOfBytes)
 //		}
 //	}
 //
-//	// TODO: 삭제
-//	//while (1)
-//	//{
-//	//	if (remainBytes < headerSize)
-//	//		break;
-//
-//	//	NET_HEADER* header = reinterpret_cast<NET_HEADER*>(session->recvPacket_->GetHeaderPtr() + processedBytes);
-//
-//	//	if (header->code_ != NET_CODE)
-//	//	{
-//	//		ReleaseSession(session);
-//	//		return;
-//	//	}
-//
-//	//	int bodySize = header->size_;
-//
-//	//	if (bodySize < 0)
-//	//	{
-//	//		ReleaseSession(session);
-//	//		return;
-//	//	}
-//
-//	//	if (remainBytes - headerSize < bodySize)
-//	//		break;
-//
-//	//	int packetSize = headerSize + bodySize;
-//
-//
-//	//	Packet* packet = packetPool_.Alloc();
-//	//	packet->Clear(headerSize);
-//
-//	//	packet->Write(session->recvPacket_->GetHeaderPtr() + processedBytes, packetSize);
-//	//	packet->MoveReadPos(headerSize);
-//
-//	//	packet->Decoding();
-//
-//	//	if (!packet->IsValidChecksum())
-//	//	{
-//	//		ReleaseSession(session);
-//	//		packet->Free();
-//	//		return;
-//	//	}
-//
-//	//	processedBytes += packetSize;
-//	//	remainBytes = totalBytes - processedBytes;
-//
-//	//	++tps_recv_;
-//
-//	//	OnRecv(session->sessionId_, packet);
-//
-//	//	packet->Free();
-//	//}
-//
-//
 //	Packet* newPacket = packetPool_.Alloc();
 //	newPacket->Clear(headerSize);
 //
@@ -416,6 +360,13 @@ void NetServer::CompleteRecv(Session* session, int numOfBytes)
 //	// WSARecv() 이전에 호출
 //	InterlockedIncrement(&session->ioCount_);
 //	RecvPost(session);
+//
+//	// 추가
+//	if (InterlockedCompareExchange(&session->disconnectFlag_, 0, 0) == 1)
+//	{
+//		CancelIoEx(reinterpret_cast<HANDLE>(session->socket_), nullptr);
+//	}
+//
 //	ReleaseSession(session);
 //}
 
@@ -609,8 +560,11 @@ void NetServer::ReleaseSession(Session* session)
 
 	if (c == 0)
 	{
+		/// 1
 		if (InterlockedCompareExchange(&session->ioCount_, RELEASE_MASK, 0) != 0)
 			return;
+
+		/// 3 세션 삭제
 
 		/// 디버깅
 		//{

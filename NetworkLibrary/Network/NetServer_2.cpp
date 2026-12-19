@@ -52,12 +52,19 @@ bool NetServer::Disconnect(uint64_t sessionId)
 
 bool NetServer::SendPacket(uint64_t sessionId, Packet* packet)
 {
-	//PRO("Send");
-
 	if (packet == nullptr)
 		__debugbreak();
 
+	// 2
 	Session* session = sessions_[GetSessionIndex(sessionId)];
+
+	// 4
+	//int count = InterlockedIncrement(&session->ioCount_);
+	//if (count & RELEASE_MASK)
+	//{
+	//	/// 다른 세션을 건드림
+	//	InterlockedDecrement(&session->ioCount_);
+	//}
 
 	// 세션 보장용 카운트 증가
 	while (1)
@@ -106,8 +113,8 @@ bool NetServer::SendPacket(uint64_t sessionId, Packet* packet)
 
 	/// Packet* 큐
 	packet->AddRef();
-	session->sendQueue_.Enqueue(packet);
 
+	session->sendQueue_.Enqueue(packet);
 
 	tps_send_++;
 	

@@ -24,7 +24,17 @@ void NetServer_Lock::RecvPost(Session* session)
 		bufferCount = 2;
 	}
 
+	session->sessionLock_.lock();
+
+	if (session->disconnectFlag_ == true)
+	{
+		session->sessionLock_.unlock();
+		return;
+	}
+
 	int	retval = WSARecv(session->socket_, wsaBuf, bufferCount, nullptr, &flags, (WSAOVERLAPPED*)&session->recvOverlapped_, NULL);
+
+	session->sessionLock_.unlock();
 
 	if (retval == SOCKET_ERROR)
 	{
@@ -34,20 +44,19 @@ void NetServer_Lock::RecvPost(Session* session)
 			return;
 
 		// 10053 shutdown 시 알수 없는 이유로  매우 적은 확률로 이 에러가 발생
-		if (error == WSAECONNRESET || error == WSAESHUTDOWN || error == WSAECONNABORTED)
+		if (error == WSAECONNRESET || error == WSAESHUTDOWN || error == WSAECONNABORTED || error == WSAEINTR)
 		{
 			ReleaseSession(session);
 			return;
 		}
 
 		// 10038 내가 연결을 끊었을때 (closesocket)
-		// 세션 정리때 소켓을 닫는 구조라 이 에러가 정상적인 상황에선 불가능
-		//if (error == WSAENOTSOCK)
-		//{
-		//	__debugbreak();
-		//	ReleaseSession(session);
-		//	return;
-		//}
+		// 락 버전에서는 Disconnect() 호출시 가능
+		if (error == WSAENOTSOCK)
+		{
+			ReleaseSession(session);
+			return;
+		}
 
 		LOG("NETWORK", ELOG::ERROR_LEVEL, "WSARecv() error=%d / id=0x%016llx", error, session->sessionId_);
 		__debugbreak();
@@ -140,7 +149,7 @@ void NetServer_Lock::CompleteRecv(Session* session, int numOfBytes)
 		packet->Free();
 	}
 
-	InterlockedIncrement(&session->ioCount_);
+	int c = InterlockedIncrement(&session->ioCount_);
 	RecvPost(session);
 	ReleaseSession(session);
 }
@@ -155,12 +164,17 @@ void NetServer_Lock::SendPost(Session* session)
 
 	ZeroMemory(&session->sendOverlapped_.overlapped_, sizeof(WSAOVERLAPPED));
 
+	/// TODO: 추후 삭제?
+	session->sessionLock_.lock();
+
 	//int count = min(session->sendQueue_.UseSize(), MAX_WSABUF);
 	int count = min(session->sendQueue_.size(), MAX_WSABUF);
 
 	if (count <= 0)
 	{
 		InterlockedExchange(&session->sendPending_, 0);
+
+		session->sessionLock_.unlock();
 		return;
 	}
 
@@ -177,11 +191,22 @@ void NetServer_Lock::SendPost(Session* session)
 		session->sendPostQueue_.push(packet);
 	}
 
+	if (session->disconnectFlag_ == true)
+	{
+		session->sessionLock_.unlock();
+		return;
+	}
+
 	/// 수정
 	if (InterlockedIncrement(&session->ioCount_) == 1)
+	{
+		session->sessionLock_.unlock();
 		return;
+	}
 
 	int retval = WSASend(session->socket_, wsaBuf, count, nullptr, 0, (WSAOVERLAPPED*)&(session->sendOverlapped_), NULL);
+
+	session->sessionLock_.unlock();
 
 	if (retval == SOCKET_ERROR)
 	{
@@ -198,10 +223,9 @@ void NetServer_Lock::SendPost(Session* session)
 		}
 
 		// 10038 내가 연결을 끊었을때 (closesocket)
-		// 세션 정리때 소켓을 닫는 구조라 이 에러가 정상적인 상황에선 불가능
+		// 락 버전에서는 Disconnect() 호출시 가능
 		if (error == WSAENOTSOCK)
 		{
-			__debugbreak();
 			ReleaseSession(session);
 			return;
 		}
@@ -253,8 +277,22 @@ void NetServer_Lock::ReleaseSession(Session* session)
 
 			sessionMap_.erase(session->sessionId_);
 
-			std::lock_guard<std::recursive_mutex> lock1(session->sessionLock_);
+			session->sessionLock_.lock();
 		}
+
+		/// 디버깅
+		//{
+		//	std::lock_guard<std::mutex> lock(debuggingLock_);
+		//
+		//	auto it = debuggingMap_.find(session->sessionId_);
+		//
+		//	if (it == debuggingMap_.end())
+		//	{
+		//		__debugbreak();
+		//	}
+		//
+		//	debuggingMap_.erase(it);
+		//}
 
 		uint64_t sessionId = session->sessionId_;
 
@@ -264,7 +302,15 @@ void NetServer_Lock::ReleaseSession(Session* session)
 		//LOG("NETWORK", ELOG::SYSTEM_LEVEL, "session release / id=0x%016llx / socket=%d", session->sessionId_, session->socket_);
 
 		/// accept 스레드 사용 시
-		closesocket(session->socket_);
+		//closesocket(session->socket_);
+
+		if (session->disconnectFlag_ == false)
+		{
+			closesocket(session->socket_);
+		}
+
+		session->sessionLock_.unlock();
+
 		sessionPool_.Free(session);
 
 		/// AcceptEx() 사용 시

@@ -36,7 +36,7 @@ void ChatServer_Multi::OnRelease(uint64_t sessionId)
 	Player* player;
 
 	{
-		std::lock_guard<std::mutex> lock(mapLock_);
+		std::lock_guard<std::mutex> lock(hashmapLock_);
 
 		auto it = sessionIdToPlayer_.find(sessionId);
 

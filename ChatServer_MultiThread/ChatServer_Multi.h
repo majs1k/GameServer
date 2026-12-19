@@ -52,7 +52,7 @@ private:
 	MemoryPoolTls<Player> playerPool_;
 	std::unordered_map<uint64_t, Player*> sessionIdToPlayer_;
 	std::unordered_map<int64_t, Player*> playerMap_;
-	std::mutex mapLock_;
+	std::mutex hashmapLock_;
 
 	constexpr static int SECTOR_WIDTH = 50;
 	constexpr static int SECTOR_HEIGHT = 50;
