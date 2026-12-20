@@ -200,7 +200,12 @@ void ChatServer::ProcessMessageQueue()
 
 		if (packet != nullptr)
 		{
+			PRO_BEGIN("Free");
+
 			packet->Free();
+
+			PRO_END("Free");
+
 		}
 
 		messagePool_.Free(message);

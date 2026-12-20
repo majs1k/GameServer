@@ -66,8 +66,6 @@ void NetServer::RecvPost(Session* session)
 
 void NetServer::CompleteRecv(Session* session, int numOfBytes)
 {
-	PRO("CompleteRecv()");
-
 	session->lastRecvTime_ = GetTickCount64();
 
 	session->recvQueue_.MoveRear(numOfBytes);
@@ -114,7 +112,11 @@ void NetServer::CompleteRecv(Session* session, int numOfBytes)
 
 		//Packet* packet = new Packet();
 
+		//PRO_BEGIN("Alloc");
+
 		Packet* packet = packetPool_.Alloc();
+
+		//PRO_END("Alloc");
 
 		packet->Initialize(sizeof(header));
 

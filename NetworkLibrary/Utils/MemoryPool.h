@@ -29,6 +29,7 @@
 #include <iostream>
 #include <fstream>
 #include <list>
+#include <mutex>
 //#define DEBUG_MEMORYPOOL
 
 
@@ -158,6 +159,8 @@ public:
 #else
 	T* Alloc()
 	{
+		std::lock_guard<std::mutex> lock(lock_);
+
 		if (size_ <= 0)
 		{
 			Node* node = (Node*)malloc(sizeof(Node));
@@ -181,6 +184,8 @@ public:
 
 	bool Free(T* value)
 	{
+		std::lock_guard<std::mutex> lock(lock_);
+
 		if (isPlacementNew_)
 			value->~T();
 
@@ -241,6 +246,7 @@ private:
 	int size_;
 	int capacity_;
 	bool isPlacementNew_;
+	std::mutex lock_;
 
 #ifdef DEBUG_MEMORYPOOL
 	std::list<AllocInfo> allocList_;

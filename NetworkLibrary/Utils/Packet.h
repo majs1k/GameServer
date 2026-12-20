@@ -11,6 +11,7 @@
 #include <atomic>
 #include <mutex>
 #include "MemoryPoolTls.h"
+#include "MemoryPool.h"
 #include "Config.h"
 #include "Random.h"
 
@@ -64,6 +65,7 @@ struct LAN_HEADER
 class Packet;
 
 inline MemoryPoolTls<Packet> packetPool_;
+//inline MemoryPool<Packet> packetPool_;
 
 
 class Packet
