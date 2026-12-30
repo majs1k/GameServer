@@ -111,13 +111,7 @@ void NetServer::CompleteRecv(Session* session, int numOfBytes)
 			break;
 
 		//Packet* packet = new Packet();
-
-		//PRO_BEGIN("Alloc");
-
 		Packet* packet = packetPool_.Alloc();
-
-		//PRO_END("Alloc");
-
 		packet->Initialize(sizeof(header));
 
 		// 헤더 + 바디 전부 디큐
@@ -562,11 +556,11 @@ void NetServer::ReleaseSession(Session* session)
 
 	if (c == 0)
 	{
-		/// 1
+		// 1
 		if (InterlockedCompareExchange(&session->ioCount_, RELEASE_MASK, 0) != 0)
 			return;
 
-		/// 3 세션 삭제
+		// 3 세션 삭제
 
 		/// 디버깅
 		//{

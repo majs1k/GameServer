@@ -52,6 +52,15 @@ private:
 	std::atomic<int> tps_update_ = 0;
 	std::atomic<int> count_loginWait_ = 0;
 
+	std::mutex loginMutex_;
+
+	double loginTotal_ = 0.0;
+	int loginCount_ = 0;
+	double loginMin_ = 1'000'000.0;
+	double loginMax_ = 0.0;
+
+	int counter_ = 0;
+
 	// ===================================================================================== //
 	// DB
 	// ===================================================================================== //

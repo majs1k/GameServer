@@ -4,10 +4,16 @@
 #include "Utils/Profiler.h"
 #include "Utils/CommonUtility.h"
 
+#include <chrono>
+
+using namespace std::chrono;
+
 
 bool LoginServer::CS_LOGIN_REQ_LOGIN(uint64_t sessionId, int64_t userId, SessionKey& sessionKey)
 {
 	// TODO: DB 접근 시간 측정
+
+	auto startTime = steady_clock::now();
 
 	count_loginWait_++;
 
@@ -50,6 +56,11 @@ bool LoginServer::CS_LOGIN_REQ_LOGIN(uint64_t sessionId, int64_t userId, Session
 	{
 		proxy_.SC_LOGIN_RES_LOGIN(sessionId, 0, en_PACKET_CS_LOGIN_RES_LOGIN::dfLOGIN_STATUS_FAIL, email, nickname,
 			gameServerIpAddress, gameServerPORT, chatServerIpAddress, chatServerPORT);
+
+		Disconnect(sessionId);
+
+		LOG("LOGINSERVER", ELOG::SYSTEM_LEVEL, "select fail / userId=%d ", userId);
+
 		return true;
 	}
 
@@ -71,8 +82,8 @@ bool LoginServer::CS_LOGIN_REQ_LOGIN(uint64_t sessionId, int64_t userId, Session
 	//	return true;
 	//}
 
-	/// 토큰 저장 EX 60초
-	redis_.Set("token:" + std::to_string(userId), sessionKey.sessionKey_, false, 60);
+	/// 토큰 저장 EX 120초
+	redis_.Set("token:" + std::to_string(userId), sessionKey.sessionKey_, false, 120);
 
 	/// email, nickname -> std::string -> utf-16 (복사 생성자)
 	email = query.result->getString("email").asStdString();
@@ -88,6 +99,21 @@ bool LoginServer::CS_LOGIN_REQ_LOGIN(uint64_t sessionId, int64_t userId, Session
 		gameServerIpAddress, gameServerPORT, chatServerIpAddress, chatServerPORT);
 
 	count_loginWait_--;
+
+	auto endTime = steady_clock::now();
+
+	double elapsedMs =
+		duration<double, std::milli>(endTime - startTime).count();
+
+	loginMutex_.lock();
+
+	loginTotal_ += elapsedMs;
+	loginCount_++;
+
+	loginMin_ = min(loginMin_, elapsedMs);
+	loginMax_ = max(loginMax_, elapsedMs);
+
+	loginMutex_.unlock();
 
 	return true;
 }

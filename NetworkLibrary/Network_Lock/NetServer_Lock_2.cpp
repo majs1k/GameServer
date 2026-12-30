@@ -82,9 +82,7 @@ bool NetServer_Lock::SendPacket(uint64_t sessionId, Packet* packet)
 	/// Packet* ť
 	packet->AddRef();
 
-	//PRO_BEGIN("enq");
 	session->sendQueue_.push(packet);
-	//PRO_END("enq");
 
 	tps_send_++;
 

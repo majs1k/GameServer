@@ -29,9 +29,14 @@ public:
 
 	int UseSize() const
 	{
-		return readPos_ <= writePos_
-			? writePos_ - readPos_
-			: writePos_ + capacity_ - readPos_;
+		//return readPos_ <= writePos_
+		//	? writePos_ - readPos_
+		//	: writePos_ + capacity_ - readPos_;
+
+		int r = readPos_;
+		int w = writePos_;
+
+		return r <= w ? w - r : w + capacity_ - r;
 	}
 
 	int FreeSize() const
@@ -39,10 +44,10 @@ public:
 		return capacity_ - UseSize() - 1;
 	}
 
-	bool IsFull() const
-	{
-		return (writePos_ + 1) % capacity_ == readPos_;
-	}
+	//bool IsFull() const
+	//{
+	//	return (writePos_ + 1) % capacity_ == readPos_;
+	//}
 
 	void Enqueue(T data)
 	{

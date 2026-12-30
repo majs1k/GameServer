@@ -164,7 +164,25 @@ void NetServer::CheckRecvTimeout()
 		if (session->ioCount_ == 0)
 			continue;
 
-		if (session->ioCount_ & RELEASE_MASK)
+		// 세션 보장용 카운트 증가
+		int count;
+		bool flag = false;
+
+		while (1)
+		{
+			count = session->ioCount_;
+
+			if (count & RELEASE_MASK)
+			{
+				flag = true;
+				break;
+			}				
+
+			if (InterlockedCompareExchange(&session->ioCount_, count + 1, count) == count)
+				break;
+		}
+
+		if (flag)
 			continue;
 
 		int64_t timeDiff = GetTickCount64() - session->lastRecvTime_;
@@ -173,7 +191,12 @@ void NetServer::CheckRecvTimeout()
 		{
 			count_recv_timeout_++;
 			Disconnect(sessionId);
+
+			LOG("NETWORK", ELOG::SYSTEM_LEVEL, "timeout / id=0x%016llx", session->sessionId_);
 		}
+
+		// 세션 보장용 카운트 감소
+		ReleaseSession(session);
 	}
 }
 

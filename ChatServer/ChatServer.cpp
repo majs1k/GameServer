@@ -41,68 +41,72 @@ void ChatServer::OnAccept(uint64_t sessionId)
 
 void ChatServer::OnRelease(uint64_t sessionId)
 {
-	RemovePlayer(sessionId);
+	//RemovePlayer(sessionId);
 
 
 	/// HACK: 로그인 연동 버전
-	//std::lock_guard<std::recursive_mutex> lock(contentsLock_);
+	std::lock_guard<std::recursive_mutex> lock(contentsLock_);
 
-	//tps_IN_REMOVE_PLAYER_++;
+	tps_IN_REMOVE_PLAYER_++;
 
-	//auto it = sessionIdToPlayer_.find(sessionId);
+	auto it = sessionIdToPlayer_.find(sessionId);
 
-	//if (it == sessionIdToPlayer_.end())
-	//	return;
+	if (it == sessionIdToPlayer_.end())
+	{
+		LOG("CHATSERVER", ELOG::SYSTEM_LEVEL, "release before login / id=0x%016llx", sessionId);
 
-	//Player* player = it->second;
+		return;
+	}
 
-	//sessionIdToPlayer_.erase(sessionId);
+	Player* player = it->second;
 
-	//if (!player->isDisconnected_)
-	//{
-	//	playerMap_.erase({ player->playerId_ });
+	sessionIdToPlayer_.erase(sessionId);
 
-	//	if (player->isInitSector_)
-	//	{
-	//		sector_[player->sectorY_][player->sectorX_].remove(player);
-	//	}
-	//}
+	if (!player->isDisconnected_)
+	{
+		playerMap_.erase({ player->playerId_ });
 
-	///// 접속 세션 정리
-	////redis_.Del("session:" + std::to_string(playerId));
+		if (player->isInitSector_)
+		{
+			sector_[player->sectorY_][player->sectorX_].remove(player);
+		}
+	}
 
-	//// + 다른 플레이어들에게 퇴장 알림
+	/// 접속 세션 정리
+	//redis_.Del("session:" + std::to_string(playerId));
 
-	//playerPool_.Free(player);
+	// + 다른 플레이어들에게 퇴장 알림
+
+	playerPool_.Free(player);
 }
 
 void ChatServer::OnRecv(uint64_t sessionId, Packet* packet)
 {
-	unsigned short type;
-	*packet >> type;
-	
-	Message* message = messagePool_.Alloc();
-	message->Initialize(sessionId, packet, NETWORK_PACKET, type);
-	packet->AddRef();
-	
-	messageQueue_.Enqueue(message);
+	//unsigned short type;
+	//*packet >> type;
+	//
+	//Message* message = messagePool_.Alloc();
+	//message->Initialize(sessionId, packet, NETWORK_PACKET, type);
+	//packet->AddRef();
+	//
+	//messageQueue_.Enqueue(message);
 
 
 	/// HACK: 로그인 연동 버전
-	//unsigned short type;
-	//*packet >> type;
+	unsigned short type;
+	*packet >> type;
 
-	//bool success;
-	//tps_update_++;
+	bool success;
+	tps_update_++;
 
-	//success = rpcDispatcher_.DispatchPacket(sessionId, packet, type);
+	success = rpcDispatcher_.DispatchPacket(sessionId, packet, type);
 
-	//if (!success)
-	//{
-	//	Disconnect(sessionId);
-	//}
+	if (!success)
+	{
+		Disconnect(sessionId);
+	}
 
-	//packet->Free();
+	packet->Free();
 }
 
 void ChatServer::Monitoring()
@@ -200,12 +204,7 @@ void ChatServer::ProcessMessageQueue()
 
 		if (packet != nullptr)
 		{
-			PRO_BEGIN("Free");
-
 			packet->Free();
-
-			PRO_END("Free");
-
 		}
 
 		messagePool_.Free(message);
@@ -237,6 +236,8 @@ void ChatServer::ProcessPacket(uint64_t sessionId, Packet* packet, unsigned shor
 	if (!success)
 	{
 		Disconnect(sessionId);
+
+		LOG("CHATSERVER", ELOG::SYSTEM_LEVEL, "ProcessPacket Disconnect() / id=0x%016llx / protocol=%d / type=%d", sessionId, protocol, type);
 	}
 }
 

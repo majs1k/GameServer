@@ -237,14 +237,8 @@ public:
 
 private:
 
-	//static void GroupThread(NetServer* server, Group* group);
-	//void GroupFunc(Group* group);
-
-	static void GroupThread(NetServer* server, Group* group, int index);
-	void GroupFunc(Group* group, int index);
-
-	static void GroupUpdateThread(NetServer* server, Group* group);
-	void GroupUpdateFunc(Group* group);
+	static void GroupThread(NetServer* server, Group* group);
+	void GroupFunc(Group* group);
 
 	void ProcessGroupMessageQueue(Session* session, Group* group);
 	void ProcessGroupPacket(Session* session, Packet* packet, unsigned short protocol, unsigned short type, Group* group);

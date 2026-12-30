@@ -98,7 +98,7 @@ private:
 			{
 				std::lock_guard<std::mutex> lock(profiler->lock_);
 
-				profiler->profilers_.push_back(this);
+				profiler->profiles_.push_back(this);
 			}
 		}
 
@@ -153,34 +153,10 @@ private:
 			sample->Update(timeDiff);
 		}
 
-		void Save()
+		void Save(std::ofstream& fout)
 		{
 			if (profileMap_.empty())
 				return;
-
-			SYSTEMTIME st;
-			GetLocalTime(&st);
-
-			WCHAR fileName[MAX_PATH];
-			swprintf_s(fileName, MAX_PATH, L"profiler_%04d%02d%02d_%02d%02d%02d.txt",
-				st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond);
-
-			std::ofstream fout(fileName);
-
-			if (!fout.is_open())
-			{
-				printf("file directory error\n");
-				__debugbreak();
-			}
-
-			fout << std::setw(15) << "Name"
-				<< std::setw(15) << "Average(us)"
-				<< std::setw(15) << "Min(us)"
-				<< std::setw(15) << "Max(us)"
-				<< std::setw(15) << "Call"
-				<< std::endl;
-
-			fout << "--------------------------------------------------------------------------------------" << std::endl;
 
 			for (auto& p : profileMap_)
 			{
@@ -191,15 +167,12 @@ private:
 
 				fout << std::fixed << std::setprecision(3)
 					<< std::setw(15) << sample->name_
-					<< std::setw(15) << static_cast<double>(sample->totalTime_ - sample->minTime_ - sample->maxTime_)
-					/ 10.0 / (sample->call_ - 2)
+					<< std::setw(15) << static_cast<double>(sample->totalTime_ - sample->minTime_ - sample->maxTime_)/ 10.0 / (sample->call_ - 2)
 					<< std::setw(15) << static_cast<double>(sample->minTime_) / 10
 					<< std::setw(15) << static_cast<double>(sample->maxTime_) / 10
 					<< std::setw(15) << sample->call_
-					<< std::endl << std::endl;
+					<< std::endl;
 			}
-
-			fout.close();
 		}
 
 	private:
@@ -212,7 +185,7 @@ public:
 
 	Profiler()
 	{
-		commandThread_ = std::thread(&Profiler::ProfilerThread, this);
+		commandThread_ = std::thread(CommandThread, this);
 
 		timeBeginPeriod(1);
 	}
@@ -245,14 +218,44 @@ public:
 
 	void Save()
 	{
-		{
-			std::lock_guard<std::mutex> lock(lock_);
+		std::lock_guard<std::mutex> lock(lock_);
 
-			for (auto& p : profilers_)
-			{
-				p->Save();
-			}
+		SYSTEMTIME st;
+		GetLocalTime(&st);
+
+		WCHAR fileName[MAX_PATH];
+
+		swprintf_s(fileName, MAX_PATH,
+			L"profiler_%04d%02d%02d_%02d%02d%02d.txt",
+			st.wYear, st.wMonth, st.wDay,
+			st.wHour, st.wMinute, st.wSecond);
+
+		std::ofstream fout(fileName);
+
+		if (!fout.is_open())
+		{
+			printf("file directory error\n");
+			return;
 		}
+
+		for (auto& p : profiles_)
+		{
+			fout << std::setw(15) << "Name"
+				<< std::setw(15) << "Average(us)"
+				<< std::setw(15) << "Min(us)"
+				<< std::setw(15) << "Max(us)"
+				<< std::setw(15) << "Call"
+				<< std::endl;
+
+			fout << "--------------------------------------------------------------------------------------"
+				<< std::endl;
+
+			p->Save(fout);
+
+			fout << std::endl << std::endl;
+		}
+
+		fout.close();
 
 		printf("profiler saved\n");
 	}
@@ -262,7 +265,7 @@ public:
 		{
 			std::lock_guard<std::mutex> lock(lock_);
 
-			for (auto& p : profilers_)
+			for (auto& p : profiles_)
 			{
 				p->Clear();
 			}
@@ -271,7 +274,7 @@ public:
 		printf("profiler reset\n");
 	}
 
-	static void ProfilerThread(Profiler* profiler)
+	static void CommandThread(Profiler* profiler)
 	{
 		while (!profiler->shutdown_)
 		{
@@ -291,7 +294,7 @@ public:
 
 private:
 
-	std::vector<Profile*> profilers_;
+	std::vector<Profile*> profiles_;
 	std::thread commandThread_;
 	std::mutex lock_;
 	bool shutdown_ = false;

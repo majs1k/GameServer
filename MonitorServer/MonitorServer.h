@@ -217,8 +217,6 @@ private:
 		/// token에 널문자가 없기 때문에 문자열이 아닌 메모리 자체를 비교해야함
 		if (memcmp(loginKey.loginKey_, LOGIN_KEY.c_str(), sizeof(MonitorLoginKey)) != 0)
 		{
-			__debugbreak();
-
 			Disconnect(sessionId);
 		}
 

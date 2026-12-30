@@ -8,7 +8,7 @@
 
 bool LanServer::Disconnect(uint64_t sessionId)
 {
-	__debugbreak();
+	//__debugbreak();
 
 	Session* session = sessions_[GetSessionIndex(sessionId)];
 

@@ -54,6 +54,30 @@ void LoginServer::Monitoring()
 	int tps_update = tps_update_.exchange(0);
 	int tps_recv = tps_recv_.exchange(0);
 	int tps_send = tps_send_.exchange(0);
+	double loginAvg = 0;
+
+	loginMutex_.lock();
+
+	if(loginCount_ != 0)
+		loginAvg = loginTotal_ / loginCount_;
+
+	loginMutex_.unlock();
+
+	counter_++;
+
+	if (counter_ % 60 == 0)
+	{
+		LOG("LOGINSERVER", ELOG::SYSTEM_LEVEL, "avg:%f / min:%f / max:%f", loginAvg, loginMin_, loginMax_);
+
+		loginMutex_.lock();
+
+		loginTotal_ = 0.0;
+		loginCount_ = 0;
+		loginMin_ = 1'000'000.0;
+		loginMax_ = 0.0;
+
+		loginMutex_.unlock();
+	}
 
 	printf("---------------------------\n");
 	printf("         Login SERVER\n");
@@ -69,7 +93,10 @@ void LoginServer::Monitoring()
 	printf("%14s : %10d\n", "Accept TPS", tps_accept);
 	printf("%14s : %10d\n", "Update TPS", tps_update);
 	printf("%14s : %10d\n", "Wait Thread", count_loginWait_.load());
-	//printf("%14s : %10d\n", "Login avg(ms)", 10);
+	printf("%14s : %10.2f\n", "Login Avg(ms)", loginAvg);
+	printf("%14s : %10.2f\n", "Login Min(ms)", loginMin_);
+	printf("%14s : %10.2f\n\n", "Login Max(ms)", loginMax_);
+
 	printf("%14s : %10d\n", "RecvM TPS", tps_recv);
 	printf("%14s : %10d\n\n", "SendM TPS", tps_send);
 

@@ -62,54 +62,17 @@ bool NetServer::MoveGroup(uint64_t sessionId, Group* targetGroup)
 	return true;
 }
 
-//void NetServer::RegisterGroup(Group* group)
-//{
-//	group->groupThread_ = std::thread(GroupThread, this, group);
-//}
-//
-//void NetServer::GroupThread(NetServer* server, Group* group)
-//{
-//	server->GroupFunc(group);
-//}
-//
-//void NetServer::GroupFunc(Group* group)
-//{
-//	Wait();
-//
-//	while (!shutdown_)
-//	{
-//		for (auto& session : sessions_)
-//		{
-//			if (session->group_ != group)
-//				continue;
-//
-//			/// 세션의 그룹이 있으면, 그룹 정리 모두 완료후 세션이 반환되므로 동기화 걱정 x
-//			ProcessGroupMessageQueue(session, group);
-//		}
-//
-//		group->OnGroupUpdate();
-//
-//		group->tickController_.Update();
-//	}
-//}
-
 void NetServer::ProcessGroupMessageQueue(Session* session, Group* group)
 {
-	//LOG("NETWORK", ELOG::SYSTEM_LEVEL, "ProcessMessageQ() id=0x%016llx / size = %d", session->sessionId_, session->messageQueue_.Size());
-
 	while (1)
 	{
 		/// 세션의 그룹 변화를 감지하고 리턴
 		if (group != session->group_)
 			return;
 
-		//PRO_BEGIN("Dequeue");
-
 		/// 한꺼번에 꺼낸다는 불가능. 언제 그룹이 바뀔지 몰라서.
 		GroupMessage* message;
 		bool ret = session->messageQueue_.Dequeue(message);
-
-		//PRO_END("Dequeue");
 
 		if (ret == false)
 			break;
@@ -120,14 +83,7 @@ void NetServer::ProcessGroupMessageQueue(Session* session, Group* group)
 
 		group->tps_update_++;
 
-		//PRO_BEGIN("Process");
-
 		ProcessGroupPacket(session, packet, protocol, type, group);
-
-		//PRO_END("Process");
-
-
-		//PRO_BEGIN("Free");
 
 		if (packet != nullptr)
 		{
@@ -135,8 +91,6 @@ void NetServer::ProcessGroupMessageQueue(Session* session, Group* group)
 		}
 
 		groupMessagePool_.Free(message);
-
-		//PRO_END("Free");
 	}
 }
 
@@ -207,77 +161,52 @@ void NetServer::ProcessGroupPacket(Session* session, Packet* packet, unsigned sh
 	}
 }
 
-
 void NetServer::RegisterGroup(Group* group)
 {
-	for (int i = 0; i < group->GROUP_THREAD_MAX; i++)
-	{
-		group->groupThreads_[i] = std::thread(GroupThread, this, group, i);
-		
-		group->messageEvents_[i] = CreateEvent(NULL, FALSE, NULL, NULL);
-		group->updateEvents_[i] = CreateEvent(NULL, FALSE, NULL, NULL);
-	}
+	group->groupThread_ = std::thread(GroupThread, this, group);
 
-	group->groupUpdateThread_ = std::thread(GroupUpdateThread, this, group);
+	group->event_ = CreateEvent(NULL, FALSE, FALSE, NULL);
 }
 
-
-void NetServer::GroupThread(NetServer* server, Group* group, int index)
+void NetServer::GroupThread(NetServer* server, Group* group)
 {
-	server->GroupFunc(group, index);
+	server->GroupFunc(group);
 }
 
-void NetServer::GroupFunc(Group* group, int index)
+void NetServer::GroupFunc(Group* group)
 {
 	while (1)
 	{
 		if (isSessionInit_)
 			break;
 	}
-	
-	int threadCount = group->GROUP_THREAD_MAX;
 
 	while (!shutdown_)
 	{
-		WaitForSingleObject(group->messageEvents_[index], INFINITE);
-
-		for (int i = 0 ;i < sessionMax_; i ++ )
+		for (int i = 0; i < sessionMax_; i++)
 		{
-			if (i % threadCount != index)
-				continue;
-
 			Session* session = sessions_[i];
 
 			if (session->group_ != group)
 				continue;
 
 			/// 세션의 그룹이 있으면, 그룹 정리 모두 완료후 세션이 반환되므로 동기화 걱정 x
-			ProcessGroupMessageQueue(session, group);
+			//ProcessGroupMessageQueue(session, group);
+
+			group->workerCount_++;
+
+			/// TODO: 그룹 메세지 > 0 이라면
+
+			PostQueuedCompletionStatus(iocp_, 0, (ULONG_PTR)session, (LPOVERLAPPED)1);
 		}
 
-		SetEvent(group->updateEvents_[index]);
-	}
-}
 
-void NetServer::GroupUpdateThread(NetServer* server, Group* group)
-{
-	server->GroupUpdateFunc(group);
-}
+		if (group->workerCount_ > 0)
+		{
+			ResetEvent(group->event_);
 
-void NetServer::GroupUpdateFunc(Group* group)
-{
-	while (1)
-	{
-		if (isSessionInit_)
-			break;
-	}
-
-	while (1)
-	{
-		SetEvent(group->messageEvents_[0]);
-		SetEvent(group->messageEvents_[1]);
-
-		WaitForMultipleObjects(group->GROUP_THREAD_MAX, group->updateEvents_, TRUE, INFINITE);
+			WaitForSingleObject(group->event_, INFINITE);
+		}
 
 		group->OnGroupUpdate();
 

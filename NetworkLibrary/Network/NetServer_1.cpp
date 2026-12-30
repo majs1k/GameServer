@@ -8,6 +8,7 @@
 #include "NetServer.h"
 #include "../Utils/Config.h"
 #include "../Utils/Packet.h"
+#include "../Utils/Group.h"
 #include "../Utils/Logger.h"
 #include "../Utils/Profiler.h"
 #include <Windows.h>
@@ -128,8 +129,8 @@ bool NetServer::Start(std::string ip, int port, int sessionMax, int concurrentMa
 	/// L4 송신버퍼 0
 	// send 완료통지가 성공해야(ACK가 와야) 해당 소켓으로 다시 send 가능
 	// 페이지락 비용이 커널 복사 비용보다 클 수 있음?
-	int sndBufSize = 0;
-	setsockopt(listenSocket_, SOL_SOCKET, SO_SNDBUF, (const char*)(&sndBufSize), sizeof(sndBufSize));
+	//int sndBufSize = 0;
+	//setsockopt(listenSocket_, SOL_SOCKET, SO_SNDBUF, (const char*)(&sndBufSize), sizeof(sndBufSize));
 
 	iocp_ = CreateIoCompletionPort(INVALID_HANDLE_VALUE, NULL, 0, concurrentMax_);
 
@@ -470,6 +471,25 @@ void NetServer::WorkerFunc()
 				__debugbreak();
 				return;
 			}
+		}
+
+		/// 그룹 메세지 처리
+		if (overlapped_ == (LPOVERLAPPED)1)
+		{
+			Group* group = session->group_;
+
+			if (group == nullptr)
+				__debugbreak();
+
+			ProcessGroupMessageQueue(session, group);
+
+			if (--group->workerCount_ == 0)
+			{
+				/// TODO: 혹시 모르니 호출 횟수를 확인해보기?
+				SetEvent(group->event_);
+			}
+
+			continue;
 		}
 
 		/// WSASend() 호출

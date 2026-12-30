@@ -12,21 +12,28 @@ bool ChatServer::CS_CHAT_REQ_LOGIN(uint64_t sessionId, int64_t playerId, Email& 
 
 	//if (ret == false)
 	//{
-	//	__debugbreak();
+	//	//__debugbreak();
+
+	//	Disconnect(sessionId);
+
+	//	LOG("CHATSERVER", ELOG::SYSTEM_LEVEL, "sessionkey get nothing / id=0x%016llx", sessionId);
 	//}
 
 	///// token에 널문자가 없기 때문에 문자열이 아닌 메모리 자체를 비교해야함
 	//if (memcmp(sessionKey.sessionKey_, token.c_str(), sizeof(SessionKey)) != 0)
 	//{
-	//	__debugbreak();
+	//	// TODO: 삭제
+	//	//__debugbreak();
 
 	//	Disconnect(sessionId);
+
+	//	LOG("CHATSERVER", ELOG::SYSTEM_LEVEL, "sessionkey wrong / id=0x%016llx", sessionId);
 	//}
 
 	//redis_.Del("token:" + std::to_string(playerId));
 
 
-	/// 세션 관련 (주석 유지할것)
+	/// 세션 관련 (주석 유지)
 	//int64_t ret = redis_.Incr("session:" + std::to_string(playerId));
 
 	//if (ret != 2)
@@ -40,7 +47,7 @@ bool ChatServer::CS_CHAT_REQ_LOGIN(uint64_t sessionId, int64_t playerId, Email& 
 
 
 	/// HACK: 로그인 연동 버전
-	//std::lock_guard<std::recursive_mutex> lock(contentsLock_);
+	std::lock_guard<std::recursive_mutex> lock(contentsLock_);
 
 
 	auto it = sessionIdToPlayer_.find(sessionId);
@@ -48,6 +55,9 @@ bool ChatServer::CS_CHAT_REQ_LOGIN(uint64_t sessionId, int64_t playerId, Email& 
 	if (it != sessionIdToPlayer_.end())
 	{
 		proxy_.SC_CHAT_RES_LOGIN(sessionId, dfLOGIN_STATUS_FAIL, playerId);
+
+		LOG("CHATSERVER", ELOG::SYSTEM_LEVEL, "login session error / id=0x%016llx", sessionId);
+
 		return true;
 	}
 
@@ -71,7 +81,8 @@ bool ChatServer::CS_CHAT_REQ_LOGIN(uint64_t sessionId, int64_t playerId, Email& 
 
 		count_dupLogin_++;
 		Disconnect(alreadyLoginedPlayer->sessionId_);
-		//LOG("CHATSERVER", ELOG::SYSTEM_LEVEL, "duplicate login / id=%d", playerId);
+
+		LOG("CHATSERVER", ELOG::SYSTEM_LEVEL, "duplicate login / id=0x%016llx / playerId=%d", sessionId, playerId);
 	}
 
 	Player* player = playerPool_.Alloc();
@@ -87,7 +98,7 @@ bool ChatServer::CS_CHAT_REQ_LOGIN(uint64_t sessionId, int64_t playerId, Email& 
 bool ChatServer::CS_CHAT_REQ_SECTOR_MOVE(uint64_t sessionId, int64_t playerId, ushort sectorX, ushort sectorY)
 {
 	/// HACK: 로그인 연동 버전
-	//std::lock_guard<std::recursive_mutex> lock(contentsLock_);
+	std::lock_guard<std::recursive_mutex> lock(contentsLock_);
 
 
 	auto it = sessionIdToPlayer_.find(sessionId);
@@ -137,7 +148,7 @@ bool ChatServer::CS_CHAT_REQ_SECTOR_MOVE(uint64_t sessionId, int64_t playerId, u
 bool ChatServer::CS_CHAT_REQ_CHAT(uint64_t sessionId, int64_t playerId, Chat& chat)
 {
 	/// HACK: 로그인 연동 버전
-	//std::lock_guard<std::recursive_mutex> lock(contentsLock_);
+	std::lock_guard<std::recursive_mutex> lock(contentsLock_);
 
 
 	auto it = sessionIdToPlayer_.find(sessionId);

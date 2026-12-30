@@ -38,15 +38,12 @@ public:
 	std::atomic<int> count_join_ = 0;
 	std::atomic<int> count_leave_ = 0;
 
-	constexpr static int GROUP_THREAD_MAX = 2;
-
-	//std::thread groupThread_;
-	std::thread groupThreads_[GROUP_THREAD_MAX];
-	std::thread groupUpdateThread_;
+	std::thread groupThread_;
 
 	RpcDispatcher groupDispatcher_;
 	TickController tickController_{ 20 };
 
-	HANDLE messageEvents_[GROUP_THREAD_MAX];
-	HANDLE updateEvents_[GROUP_THREAD_MAX];
+	HANDLE event_;
+
+	std::atomic<int> workerCount_ = 0;
 };
