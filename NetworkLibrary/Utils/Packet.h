@@ -59,7 +59,7 @@ struct LAN_HEADER
 #pragma pack(pop)
 
 // HACK: 헤더 변경시 수정
-#define PACKET_MAX_SIZE						200
+#define PACKET_MAX_SIZE						100
 #define PACKET_HEADER_CAPACITY				5
 
 class Packet;

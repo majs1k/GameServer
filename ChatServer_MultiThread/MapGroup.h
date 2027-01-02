@@ -2,6 +2,7 @@
 #include "Utils/Group.h"
 #include "RPC/RpcStub.h"
 #include "Player.h"
+#include <unordered_map>
 
 class ChatServer_Multi;
 

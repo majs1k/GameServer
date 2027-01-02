@@ -222,10 +222,10 @@ void ChatServer::ProcessPacket(uint64_t sessionId, Packet* packet, unsigned shor
 		success = rpcDispatcher_.DispatchPacket(sessionId, packet, type);
 		break;
 
-	case IN_REMOVE_PLAYER:
+	case REMOVE_PLAYER:
 
 		tps_IN_REMOVE_PLAYER_++;
-		success = IN_CHAT_REMOVE_PLAYER(sessionId);
+		success = HANDLER_IN_REQ_REMOVE_PLAYER(sessionId);
 		break;
 
 	default:

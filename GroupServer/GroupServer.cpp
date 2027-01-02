@@ -79,10 +79,9 @@ void GroupServer::Monitoring()
 	printf("%14s : %10d\n", "Session", sessionCount_.load());
 	printf("%14s : %10d\n", "Accept", count_accept_.load());
 	printf("%14s : %10d\n", "Discon", count_disconnect_.load());
-	printf("%14s : %10d\n", "DupLogin", count_dupLogin_.load());
 	printf("%14s : %10d\n", "Timeout", count_recv_timeout_.load());
 	printf("%14s : %10d / %2d\n", "Worker", count_worker_.load(), workerMax_);
-	printf("%14s : %10d\n\n", "SessionMessage", count_session_message_.load());
+	printf("%14s : %10d\n\n", "SessionM", count_session_message_.load());
 
 	printf("%14s : %10d\n", "Accept TPS", tps_accept);
 	printf("%14s : %10d\n", "RecvM TPS", tps_recv);

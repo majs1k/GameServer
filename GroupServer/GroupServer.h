@@ -63,7 +63,6 @@ private:
 	RpcProxy proxy_;
 
 	std::atomic<int> tps_update_ = 0;
-	std::atomic<int> count_dupLogin_ = 0;
 
 	//bool CS_GAME_REQ_LOGIN(uint64_t sessionId, int64_t playerId, SessionKey& sessionKey, int version) override;
 	//bool CS_GAME_REQ_ECHO(uint64_t sessionId, int64_t playerId, int64_t sendTick) override;

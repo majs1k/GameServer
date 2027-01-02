@@ -190,23 +190,22 @@ void NetServer::GroupFunc(Group* group)
 			if (session->group_ != group)
 				continue;
 
+			// 1
 			/// 세션의 그룹이 있으면, 그룹 정리 모두 완료후 세션이 반환되므로 동기화 걱정 x
-			//ProcessGroupMessageQueue(session, group);
+			ProcessGroupMessageQueue(session, group);
 
-			group->workerCount_++;
-
-			/// TODO: 그룹 메세지 > 0 이라면
-
-			PostQueuedCompletionStatus(iocp_, 0, (ULONG_PTR)session, (LPOVERLAPPED)1);
+			// 2
+			//group->workerCount_++;
+			///// TODO: 그룹 메세지 > 0 이라면
+			//PostQueuedCompletionStatus(iocp_, 0, (ULONG_PTR)session, (LPOVERLAPPED)1);
 		}
 
+		//if (group->workerCount_ > 0)
+		//{
+		//	ResetEvent(group->event_);
 
-		if (group->workerCount_ > 0)
-		{
-			ResetEvent(group->event_);
-
-			WaitForSingleObject(group->event_, INFINITE);
-		}
+		//	WaitForSingleObject(group->event_, INFINITE);
+		//}
 
 		group->OnGroupUpdate();
 

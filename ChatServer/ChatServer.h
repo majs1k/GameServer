@@ -84,11 +84,11 @@ private:
 	{
 		NETWORK_PACKET = 0,
 
-		IN_REMOVE_PLAYER = 2,
+		REMOVE_PLAYER = 2,
 	};
 
-	void RemovePlayer(uint64_t sessionId);
-	bool IN_CHAT_REMOVE_PLAYER(uint64_t sessionId);
+	void IN_REQ_REMOVE_PLAYER(uint64_t sessionId);
+	bool HANDLER_IN_REQ_REMOVE_PLAYER(uint64_t sessionId);
 
 	std::atomic<int> tps_update_ = 0;
 	std::atomic<int> tps_IN_REMOVE_PLAYER_ = 0;
@@ -135,6 +135,8 @@ private:
 	LockFreeQueue<Message*> messageQueue_;
 	//LockQueue<Message*> messageQueue_;
 	MemoryPoolTls<Message> messagePool_;
+
+	std::recursive_mutex contentsLock_;
 
 	// ===================================================================================== //
 	// DB

@@ -43,9 +43,8 @@ void GameGroup::OnGroupUpdate()
 
 bool GameGroup::CS_GAME_REQ_ECHO(uint64_t sessionId, int64_t playerId, int64_t sendTick)
 {
-	//PRO("echo");
-
 	server_->proxy_.SC_GAME_RES_ECHO(sessionId, playerId, sendTick);
+
 	return true;
 }
 

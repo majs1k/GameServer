@@ -44,6 +44,7 @@ void NetServer::Session::Initialize(uint64_t sessionId, std::string& ip, int por
 	disconnectFlag_ = 0;
 
 	group_ = nullptr;
+	targetGroup_ = nullptr;
 
 	//Packet* packet = packetPool_.Alloc();
 	//packet->Clear(sizeof(NET_HEADER));
@@ -76,9 +77,6 @@ void NetServer::Session::Clear()
 		//delete p;
 		packet->Free();
 	}
-
-	group_ = nullptr;
-	targetGroup_ = nullptr;
 }
 
 NetServer::NetServer()

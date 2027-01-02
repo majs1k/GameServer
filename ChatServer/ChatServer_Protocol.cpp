@@ -2,15 +2,15 @@
 #include "Utils/Logger.h"
 
 
-void ChatServer::RemovePlayer(uint64_t sessionId)
+void ChatServer::IN_REQ_REMOVE_PLAYER(uint64_t sessionId)
 {
 	Message* message = messagePool_.Alloc();
-	message->Initialize(sessionId, nullptr, IN_REMOVE_PLAYER);
+	message->Initialize(sessionId, nullptr, REMOVE_PLAYER);
 
 	messageQueue_.Enqueue(message);
 }
 
-bool ChatServer::IN_CHAT_REMOVE_PLAYER(uint64_t sessionId)
+bool ChatServer::HANDLER_IN_REQ_REMOVE_PLAYER(uint64_t sessionId)
 {
 	auto it = sessionIdToPlayer_.find(sessionId);
 

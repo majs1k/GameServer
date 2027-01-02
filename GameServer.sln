@@ -25,6 +25,8 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "MonitorServer", "MonitorSer
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "GroupServer", "GroupServer\GroupServer.vcxproj", "{9D199CDC-2534-42C9-AB33-1A42EAE70A83}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ChatClient", "ChatClient\ChatClient.csproj", "{BA3D8DC6-357E-1E97-22AA-C08CC35CCE94}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -131,6 +133,18 @@ Global
 		{9D199CDC-2534-42C9-AB33-1A42EAE70A83}.Release|x64.Build.0 = Release|x64
 		{9D199CDC-2534-42C9-AB33-1A42EAE70A83}.Release|x86.ActiveCfg = Release|Win32
 		{9D199CDC-2534-42C9-AB33-1A42EAE70A83}.Release|x86.Build.0 = Release|Win32
+		{BA3D8DC6-357E-1E97-22AA-C08CC35CCE94}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{BA3D8DC6-357E-1E97-22AA-C08CC35CCE94}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{BA3D8DC6-357E-1E97-22AA-C08CC35CCE94}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{BA3D8DC6-357E-1E97-22AA-C08CC35CCE94}.Debug|x64.Build.0 = Debug|Any CPU
+		{BA3D8DC6-357E-1E97-22AA-C08CC35CCE94}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{BA3D8DC6-357E-1E97-22AA-C08CC35CCE94}.Debug|x86.Build.0 = Debug|Any CPU
+		{BA3D8DC6-357E-1E97-22AA-C08CC35CCE94}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{BA3D8DC6-357E-1E97-22AA-C08CC35CCE94}.Release|Any CPU.Build.0 = Release|Any CPU
+		{BA3D8DC6-357E-1E97-22AA-C08CC35CCE94}.Release|x64.ActiveCfg = Release|Any CPU
+		{BA3D8DC6-357E-1E97-22AA-C08CC35CCE94}.Release|x64.Build.0 = Release|Any CPU
+		{BA3D8DC6-357E-1E97-22AA-C08CC35CCE94}.Release|x86.ActiveCfg = Release|Any CPU
+		{BA3D8DC6-357E-1E97-22AA-C08CC35CCE94}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

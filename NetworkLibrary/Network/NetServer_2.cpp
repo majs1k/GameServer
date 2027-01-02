@@ -9,6 +9,8 @@
 // 락을 사용하는 버전에서는 closesocket() 호출
 bool NetServer::Disconnect(uint64_t sessionId)
 {
+	__debugbreak();
+
 	Session* session = sessions_[GetSessionIndex(sessionId)];
 
 	// 세션 보장용 카운트 증가

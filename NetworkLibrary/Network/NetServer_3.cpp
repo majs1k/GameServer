@@ -77,8 +77,6 @@ void NetServer::CompleteRecv(Session* session, int numOfBytes)
 		return;
 	}
 
-	int cnt = 0;
-
 	while (1)
 	{
 		int useSize = session->recvQueue_.UseSize();
@@ -132,7 +130,6 @@ void NetServer::CompleteRecv(Session* session, int numOfBytes)
 		}
 
 		tps_recv_++;
-		cnt++;
 
 		/// rpc x group o
 		if (session->group_)

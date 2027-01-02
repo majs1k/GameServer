@@ -18,8 +18,8 @@
 #include "../Rpc/RpcDispatcher.h"
 
 // HACK: 헤더 변경시 수정
-#define NETSERVER_SEND_SIZE				2000
-#define NETSERVER_RECV_SIZE				1000
+#define NETSERVER_SEND_SIZE				3000
+#define NETSERVER_RECV_SIZE				2500
 
 class Packet;
 class Group;
